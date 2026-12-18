@@ -1,0 +1,601 @@
+item_id,topic,author,wc,fk_ease,fk_grade,perplexity
+opp_000,Should the US Expand (“pack”) the Supreme Court?,ai,53,29.892216981132094,15.673301886792455,24.200786590576172
+opp_001,Are Social Media Making People Stupid?,ai,31,19.815161290322607,18.196774193548382,44.40126419067383
+opp_002,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,ai,45,37.357500000000016,13.638333333333339,22.988082885742188
+opp_003,Should Animals Be Used For Scientific Research?,human,136,65.16823529411766,8.39294117647059,29.491775512695312
+opp_005,Are Social Media Making People Stupid?,human,156,39.98730769230772,14.141025641025642,34.54795455932617
+opp_007,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,ai,25,-28.347999999999985,23.424000000000003,44.63093948364258
+opp_008,Should the US Have Mandatory National Service?,ai,41,-1.7432317073170793,18.595243902439027,56.04612731933594
+opp_009,Should there be International Agreements to Enforce Global Climate Change Policies?,ai,55,3.569772727272749,19.593181818181822,41.021018981933594
+opp_010,Should There Be Standardized Testing in Schools?,ai,34,0.47411764705884707,17.416470588235295,37.26881408691406
+opp_011,Should Every Citizen Receive a Basic Income from the Government?,ai,34,5.613235294117658,20.92294117647059,37.26278305053711
+opp_012,Should Animals Be Used For Scientific Research?,ai,48,20.325000000000017,16.386666666666667,21.331863403320312
+opp_013,Should Governments Have the Right to Censor the Internet?,ai,38,13.897368421052647,16.04105263157895,23.29902458190918
+opp_014,Is Artificial Intelligence Good for Society?,ai,32,10.442500000000024,19.7525,43.92481994628906
+opp_015,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,human,52,73.73012820512822,7.281538461538464,35.534393310546875
+opp_017,Should the Death Penalty Be Legal?,ai,31,33.46032258064517,16.293548387096777,30.827383041381836
+opp_018,Are Social Media Making People Stupid?,human,96,51.033750000000026,9.548154761904762,13.989450454711914
+opp_020,Is Arts Education as Important as Science and Math in Schools?,ai,41,-1.7432317073170793,18.595243902439027,27.504566192626953
+opp_021,Should Public College Be Tuition-Free?,ai,40,-2.964999999999975,23.610000000000003,43.06171417236328
+opp_022,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,ai,28,6.19357142857146,19.351428571428574,29.81830596923828
+opp_023,Is Government Surveillance Necessary for National Security?,human,63,57.948571428571455,10.393650793650796,31.507686614990234
+opp_025,Should the US Have Mandatory National Service?,ai,48,-20.212499999999977,22.040833333333335,50.303306579589844
+opp_026,Is Space Exploration a Worthwhile Investment for Humanity?,human,74,74.92121621621624,5.4355598455598475,32.37068557739258
+opp_028,Should the US Ban Fossil Fuels to Combat Climate Change?,human,55,57.40613636363639,12.084090909090907,28.47374153137207
+opp_030,Should the Death Penalty Be Legal?,ai,37,55.4412837837838,10.122297297297298,16.565441131591797
+opp_031,Is Government Surveillance Necessary for National Security?,ai,30,10.005000000000052,19.316666666666666,51.754432678222656
+opp_032,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",human,104,63.703769230769254,9.541230769230769,15.410579681396484
+opp_034,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,human,52,69.99384615384618,6.726153846153846,24.465984344482422
+opp_036,Is Artificial Intelligence Good for Society?,ai,21,-32.022857142857134,22.942857142857147,75.46510314941406
+opp_037,Should Every Citizen Receive a Basic Income from the Government?,ai,36,10.495000000000033,20.73888888888889,32.2011833190918
+opp_038,Should Animals Be Used For Scientific Research?,human,116,47.913390804597725,11.379310344827587,19.140615463256836
+opp_040,Should there be Mandatory Quotas for Women in Leadership Positions?,ai,50,8.876000000000005,18.232000000000003,34.561317443847656
+opp_041,Is Government Surveillance Necessary for National Security?,ai,38,4.992105263157924,17.28315789473685,29.974834442138672
+opp_042,Should the US Enact More Regulations to Ensure Fair Elections?,human,123,67.25853658536586,8.243344947735192,42.41737747192383
+opp_044,Should the US Have Mandatory National Service?,ai,57,-7.618815789473672,21.402192982456146,46.8155517578125
+opp_045,Should the Rich Pay More Taxes?,ai,44,32.60954545454547,14.176363636363636,21.77507972717285
+opp_046,Should there be Mandatory Quotas for Women in Leadership Positions?,ai,59,17.729788135593225,18.115000000000006,22.427078247070312
+opp_047,Should Abortion Be Legal?,human,173,66.34190751445088,10.145681255161026,30.07678985595703
+opp_049,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,human,59,47.84165254237291,13.915000000000003,24.76226806640625
+opp_051,Should Public College Be Tuition-Free?,ai,27,19.02800000000002,16.816,39.36597442626953
+opp_052,Should there be International Agreements to Enforce Global Climate Change Policies?,ai,30,-15.374999999999972,22.856666666666666,34.297019958496094
+opp_053,Should the Death Penalty Be Legal?,ai,49,23.126683673469387,16.120102040816327,18.3415584564209
+opp_054,Should the US Ban Fossil Fuels to Combat Climate Change?,ai,38,5.7439473684210895,21.89842105263158,26.805347442626953
+opp_055,Should the US Have Mandatory National Service?,human,46,68.26250000000003,6.595000000000002,34.00830078125
+opp_057,Should Students Have to Wear School Uniforms?,ai,26,-5.024230769230741,20.41923076923077,52.70125198364258
+opp_058,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,ai,42,34.448571428571455,13.671428571428574,28.58791732788086
+opp_059,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,human,123,50.97535519125685,11.20065573770492,43.54167938232422
+opp_061,Should Animals Be Used For Scientific Research?,ai,42,6.248571428571438,17.604761904761904,46.51192855834961
+opp_062,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",ai,66,19.52181818181819,18.734545454545458,31.917823791503906
+opp_063,Should the US Ban Fossil Fuels to Combat Climate Change?,ai,26,11.245000000000033,18.150000000000002,73.27046203613281
+opp_064,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,ai,43,-15.666569767441842,20.78569767441861,31.563987731933594
+opp_065,Should Every Citizen Receive a Basic Income from the Government?,human,44,38.13015151515154,11.584545454545456,69.89822387695312
+opp_067,Should There Be Standardized Testing in Schools?,ai,40,-12.274999999999977,19.94,60.65471649169922
+opp_068,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",ai,44,11.459545454545463,17.12636363636364,28.641889572143555
+opp_069,Should Public College Be Tuition-Free?,human,78,84.70869230769232,5.319641025641026,15.101187705993652
+opp_071,Should there be International Agreements to Enforce Global Climate Change Policies?,ai,49,-6.224336734693878,20.213979591836736,78.16744995117188
+opp_072,Should the US Have Mandatory National Service?,ai,37,30.289932432432437,13.630405405405408,67.07299041748047
+opp_073,Should Abortion Be Legal?,ai,61,6.677500000000009,19.905000000000005,26.29085922241211
+opp_074,Should the Rich Pay More Taxes?,ai,56,21.30071428571432,17.244285714285713,26.340513229370117
+opp_075,Should Governments Have the Right to Censor the Internet?,ai,32,28.948750000000018,17.171250000000004,22.032886505126953
+opp_076,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,ai,56,32.28476190476195,13.39357142857143,24.670557022094727
+opp_077,Should the Death Penalty Be Legal?,ai,33,-6.114545454545436,22.310303030303036,46.313995361328125
+opp_078,Should the Death Penalty Be Legal?,human,99,54.38647727272729,11.82209595959596,21.968740463256836
+opp_080,Is Arts Education as Important as Science and Math in Schools?,human,64,57.68987500000003,8.392625000000002,25.262359619140625
+opp_082,Should the US Enact More Regulations to Ensure Fair Elections?,ai,43,2.0404069767442365,18.31593023255814,53.4520263671875
+opp_083,Is Arts Education as Important as Science and Math in Schools?,human,47,67.10875,6.81803191489362,31.100440979003906
+opp_085,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,ai,42,5.296428571428578,15.99857142857143,27.66934585571289
+opp_086,Should the US Ban Fossil Fuels to Combat Climate Change?,human,129,74.67418604651164,7.421949058693244,32.41630554199219
+opp_088,Is Artificial Intelligence Good for Society?,ai,27,-5.436666666666639,20.725185185185186,61.78826904296875
+opp_089,Should Students Have to Wear School Uniforms?,human,45,28.05000000000001,13.073333333333338,29.780197143554688
+opp_091,Should the US Have Mandatory National Service?,human,99,56.84709090909092,10.24917171717172,22.365036010742188
+opp_093,Should the US Expand (“pack”) the Supreme Court?,human,62,56.229301075268836,10.550645161290323,20.521995544433594
+opp_095,Should the Death Penalty Be Legal?,ai,46,16.12913043478264,16.723478260869566,55.02558135986328
+opp_096,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,human,85,57.64607843137257,12.257647058823533,20.493724822998047
+opp_098,Are Social Media Making People Stupid?,ai,38,-3.9131578947367984,18.525263157894738,35.85429763793945
+opp_099,Should the US Expand (“pack”) the Supreme Court?,human,60,28.615000000000038,14.236666666666668,25.839738845825195
+opp_101,Should the US Have Mandatory National Service?,human,38,51.49412280701759,9.223684210526319,62.3636589050293
+opp_103,Is Space Exploration a Worthwhile Investment for Humanity?,ai,41,-14.123719512195095,20.32207317073171,49.83917236328125
+opp_104,Should the Rich Pay More Taxes?,human,47,55.93333333333334,9.349787234042555,40.588111877441406
+opp_106,Is Government Surveillance Necessary for National Security?,human,155,42.43595307917889,10.84093841642229,33.30998611450195
+opp_108,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,human,87,37.47744827586209,12.354620689655174,88.46452331542969
+opp_110,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",human,80,80.36000000000001,4.535,31.24588966369629
+opp_112,Should Animals Be Used For Scientific Research?,ai,52,21.006538461538497,16.788461538461537,19.340030670166016
+opp_113,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",ai,61,16.996666666666698,15.940000000000001,21.952960968017578
+opp_114,Should There Be Standardized Testing in Schools?,human,35,31.11571428571429,17.614285714285717,207.5455780029297
+opp_116,Should the Penny Stay in Circulation?,ai,38,18.350000000000023,15.420000000000002,40.27866744995117
+opp_117,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",ai,49,16.568596938775528,13.991581632653062,34.68842315673828
+opp_118,Should the US Expand (“pack”) the Supreme Court?,ai,47,20.982500000000016,16.17074468085107,21.146678924560547
+opp_119,Should the US Expand (“pack”) the Supreme Court?,human,64,64.89104166666668,9.508125,52.89380645751953
+opp_121,Should Governments Have the Right to Censor the Internet?,ai,30,7.185000000000031,19.710000000000004,23.312210083007812
+opp_122,Should There Be Standardized Testing in Schools?,ai,47,-1.0699999999999932,25.084680851063833,40.83839416503906
+opp_123,Should the US Keep Using the Electoral College in Presidential Elections?,human,76,53.10850877192985,12.145263157894735,23.74228858947754
+opp_125,Should the Penny Stay in Circulation?,ai,23,21.646521739130463,15.953913043478263,96.20126342773438
+opp_126,Is Arts Education as Important as Science and Math in Schools?,human,62,50.55733870967745,10.058225806451613,37.44401550292969
+opp_128,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,ai,48,4.462500000000034,18.599166666666665,30.7990779876709
+opp_129,Should Students Have to Wear School Uniforms?,ai,39,11.33480769230772,16.522692307692314,33.83879470825195
+opp_130,Should the Rich Pay More Taxes?,ai,36,26.414999999999992,14.046666666666667,45.164710998535156
+opp_131,Should Governments Have the Right to Censor the Internet?,human,119,73.66719187675073,7.911386554621849,9.02928352355957
+opp_133,Should Public College Be Tuition-Free?,ai,27,-11.70333333333329,21.59925925925926,70.3712387084961
+opp_134,Should the US Ban Fossil Fuels to Combat Climate Change?,ai,47,-4.217499999999973,19.68563829787234,28.707191467285156
+opp_135,Should Every Citizen Receive a Basic Income from the Government?,human,72,53.22500000000005,11.797777777777778,33.88743591308594
+opp_137,Should the Penny Stay in Circulation?,ai,26,-8.278076923076895,20.873076923076926,222.4174041748047
+opp_138,Should the US Ban Fossil Fuels to Combat Climate Change?,ai,44,3.768636363636375,18.19909090909091,35.5763053894043
+opp_139,Is Government Surveillance Necessary for National Security?,ai,44,19.15045454545455,16.053636363636368,20.206012725830078
+opp_140,Should There Be Standardized Testing in Schools?,human,83,56.2110341365462,8.855602409638557,40.68913269042969
+opp_142,Should Governments Have the Right to Censor the Internet?,ai,37,2.8520945945946323,17.45743243243243,22.137048721313477
+opp_143,Should Students Have to Wear School Uniforms?,ai,30,-1.2749999999999773,20.890000000000004,40.313255310058594
+opp_144,Should Abortion Be Legal?,ai,39,8.896153846153851,21.70717948717949,30.74854850769043
+opp_145,Is Artificial Intelligence Good for Society?,ai,50,-16.503999999999962,21.771999999999995,21.659290313720703
+opp_146,Should there be Mandatory Quotas for Women in Leadership Positions?,ai,46,-7.77956521739128,20.05826086956522,28.24842643737793
+opp_147,Is Arts Education as Important as Science and Math in Schools?,ai,26,4.7373076923077235,19.05769230769231,72.95414733886719
+opp_148,Should Students Have to Wear School Uniforms?,human,47,77.90875,5.311648936170215,44.4911994934082
+opp_150,Is Space Exploration a Worthwhile Investment for Humanity?,ai,40,19.450000000000017,15.515000000000004,49.694122314453125
+opp_151,Should there be Mandatory Quotas for Women in Leadership Positions?,human,186,68.05510752688174,8.901182795698926,15.196882247924805
+opp_153,Should the Penny Stay in Circulation?,human,130,57.62923076923079,8.450769230769232,35.70085906982422
+opp_155,Should There Be Standardized Testing in Schools?,ai,27,-52.43666666666667,27.280740740740743,184.9306182861328
+opp_156,Should Students Have to Wear School Uniforms?,ai,38,-23.198157894736795,25.93526315789474,46.961585998535156
+opp_157,Should the US Keep Using the Electoral College in Presidential Elections?,ai,49,9.314438775510212,18.046632653061227,29.602989196777344
+opp_158,Should the US Enact More Regulations to Ensure Fair Elections?,ai,38,5.7439473684210895,21.89842105263158,38.845497131347656
+opp_159,Should the US Enact More Regulations to Ensure Fair Elections?,ai,43,15.812500000000028,16.395,38.77334213256836
+opp_160,Is Government Surveillance Necessary for National Security?,ai,46,12.450869565217403,17.236521739130435,25.107070922851562
+opp_161,Should the Rich Pay More Taxes?,human,30,52.305000000000035,13.416666666666668,107.8895492553711
+opp_163,Should Abortion Be Legal?,ai,45,26.077500000000015,15.21166666666667,25.621774673461914
+opp_164,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",ai,51,11.752500000000026,17.955000000000002,25.762426376342773
+opp_165,Should the Death Penalty Be Legal?,ai,46,27.16391304347829,15.18434782608696,36.59935760498047
+opp_166,Should Governments Have the Right to Censor the Internet?,human,111,54.67912162162162,10.228603603603606,37.52734375
+opp_168,Should the US Enact More Regulations to Ensure Fair Elections?,ai,49,4.1348469387755244,18.76908163265306,39.58030319213867
+opp_169,Should Felons Regain the Right to Vote?,human,80,74.24250000000004,7.748333333333335,18.95099449157715
+opp_171,Should the US Expand (“pack”) the Supreme Court?,ai,45,5.397500000000008,18.09611111111111,80.12006378173828
+opp_172,Should Felons Regain the Right to Vote?,ai,46,-19.319999999999965,27.133333333333336,39.306758880615234
+opp_173,Should the US Expand (“pack”) the Supreme Court?,ai,28,15.257857142857176,18.08714285714286,53.250694274902344
+opp_174,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",ai,31,-2.017096774193533,21.241935483870964,50.52024841308594
+opp_175,Is Space Exploration a Worthwhile Investment for Humanity?,human,42,28.40571428571431,14.514285714285716,39.36957931518555
+opp_177,Is Arts Education as Important as Science and Math in Schools?,ai,28,3.1721428571428874,19.772857142857145,56.924354553222656
+opp_178,Should the US Ban Fossil Fuels to Combat Climate Change?,ai,38,-3.1613157894736332,23.140526315789476,34.68806838989258
+opp_179,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,ai,58,16.951724137931052,18.09931034482759,36.61213302612305
+opp_180,Should the US Keep Using the Electoral College in Presidential Elections?,human,50,67.24750000000002,6.985000000000003,89.0051040649414
+opp_182,Should Students Have to Wear School Uniforms?,ai,34,5.450588235294163,16.72235294117647,25.51030158996582
+opp_183,Is Artificial Intelligence Good for Society?,ai,30,-6.914999999999964,21.676666666666666,36.53302001953125
+opp_184,Should there be Mandatory Quotas for Women in Leadership Positions?,ai,35,-9.975714285714275,23.34571428571429,37.31532287597656
+opp_185,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,ai,42,36.46285714285716,13.390476190476189,32.99773025512695
+opp_186,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,ai,50,-9.730999999999966,27.038,31.334449768066406
+opp_187,Should Animals Be Used For Scientific Research?,ai,44,17.227727272727265,16.321818181818184,42.13214111328125
+opp_188,Are Social Media Making People Stupid?,ai,40,6.760000000000048,17.285,35.06177520751953
+opp_189,Should Felons Regain the Right to Vote?,human,52,71.44115384615387,9.753846153846158,36.887489318847656
+opp_191,Should Students Have to Wear School Uniforms?,human,143,60.98343706293707,8.305881118881121,18.500566482543945
+opp_193,Should Animals Be Used For Scientific Research?,human,74,49.12477477477478,9.471351351351355,46.48668670654297
+opp_195,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,ai,37,-13.638918918918904,24.353513513513516,109.48002624511719
+opp_196,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,ai,54,5.53000000000003,19.19555555555556,35.274871826171875
+opp_197,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,ai,53,2.7563679245282913,19.458207547169817,25.954513549804688
+opp_198,Should the US Ban Fossil Fuels to Combat Climate Change?,human,28,83.85357142857143,5.041428571428572,17.804216384887695
+opp_200,Should Abortion Be Legal?,ai,56,33.38642857142861,15.55857142857143,18.631742477416992
+opp_201,Is Government Surveillance Necessary for National Security?,ai,48,4.462500000000034,18.599166666666665,30.39639663696289
+opp_202,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,ai,41,25.081158536585377,14.85378048780488,40.43930435180664
+opp_203,Should Students Have to Wear School Uniforms?,ai,34,-29.384705882352932,21.581176470588236,36.25642013549805
+opp_204,Should Abortion Be Legal?,ai,34,18.054411764705918,19.187647058823533,45.93452835083008
+opp_205,Is Arts Education as Important as Science and Math in Schools?,human,79,56.14064873417723,10.335284810126584,35.74532699584961
+opp_207,Should the Death Penalty Be Legal?,human,52,73.24769230769233,6.272307692307695,26.479036331176758
+opp_209,Should the Rich Pay More Taxes?,ai,42,12.291428571428611,16.761904761904763,27.620807647705078
+opp_210,Should There Be Standardized Testing in Schools?,ai,49,-4.497806122448935,19.973163265306116,70.7950439453125
+opp_211,Should the US Expand (“pack”) the Supreme Court?,ai,56,0.1507142857143151,20.194285714285716,53.27305603027344
+opp_212,Should Abortion Be Legal?,human,165,71.90129392080314,6.911790295593978,23.338537216186523
+opp_214,Is Government Surveillance Necessary for National Security?,ai,29,-23.889655172413768,23.795862068965523,40.885799407958984
+opp_215,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",ai,37,39.67868243243245,10.022905405405407,29.725208282470703
+opp_216,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,ai,31,-21.120322580645166,23.90645161290323,51.82654571533203
+opp_217,Should Governments Have the Right to Censor the Internet?,human,87,44.1793103448276,14.301609195402303,19.74664878845215
+opp_219,Should Public College Be Tuition-Free?,ai,39,20.01173076923078,15.3124358974359,19.1004581451416
+opp_220,Should Students Have to Wear School Uniforms?,ai,39,-6.019038461538429,18.943205128205125,71.46957397460938
+opp_221,Should the US Enact More Regulations to Ensure Fair Elections?,ai,50,5.492000000000019,18.704000000000004,83.70661926269531
+opp_222,Should the Death Penalty Be Legal?,ai,52,32.39500000000004,15.200000000000003,51.7089958190918
+opp_223,Should there be International Agreements to Enforce Global Climate Change Policies?,ai,42,-15.908571428571406,20.6952380952381,64.15806579589844
+opp_224,Should there be International Agreements to Enforce Global Climate Change Policies?,human,80,64.7525,8.202500000000004,42.663330078125
+opp_226,Should the Penny Stay in Circulation?,human,59,69.23721751412432,6.045000000000002,64.87178802490234
+opp_228,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,ai,40,-15.654999999999973,25.38,35.96592712402344
+opp_229,Is Arts Education as Important as Science and Math in Schools?,ai,60,1.545000000000016,20.496666666666673,43.95254898071289
+opp_230,Should the US Enact More Regulations to Ensure Fair Elections?,human,77,47.76118506493509,11.379837662337664,22.31825828552246
+opp_232,Is Government Surveillance Necessary for National Security?,human,103,59.06396237864078,8.21959951456311,36.31836700439453
+opp_234,Should There Be Standardized Testing in Schools?,human,116,57.116310344827596,11.056275862068969,27.301450729370117
+opp_236,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,ai,34,-39.17499999999998,27.169999999999998,32.09463882446289
+opp_237,Should there be International Agreements to Enforce Global Climate Change Policies?,human,76,37.02307017543862,11.2421052631579,60.66313552856445
+opp_239,Should Felons Regain the Right to Vote?,ai,52,11.245000000000033,18.150000000000002,20.766263961791992
+opp_240,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,ai,39,26.51942307692312,14.404743589743592,39.31631088256836
+opp_241,Should Animals Be Used For Scientific Research?,ai,47,-0.61749999999995,19.18351063829787,73.29544067382812
+opp_242,Should the US Expand (“pack”) the Supreme Court?,ai,60,1.545000000000016,20.496666666666673,47.803314208984375
+opp_243,Are Social Media Making People Stupid?,ai,31,-7.475161290322546,22.003225806451614,54.476341247558594
+opp_244,Should there be International Agreements to Enforce Global Climate Change Policies?,ai,30,-4.09499999999997,21.283333333333335,26.821975708007812
+opp_245,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,human,52,-9.242948717948707,18.85461538461539,42.271392822265625
+opp_247,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,ai,31,-23.849354838709672,24.287096774193547,83.08955383300781
+opp_248,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,ai,36,-8.835000000000008,18.963333333333335,87.30598449707031
+opp_249,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,ai,61,5.290614754098385,20.098442622950817,21.817739486694336
+opp_250,Should the Penny Stay in Circulation?,ai,33,14.394545454545465,19.449696969696976,113.43048858642578
+opp_251,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,human,57,61.76072368421055,8.185043859649124,30.959558486938477
+opp_253,Are Social Media Making People Stupid?,ai,20,0.41500000000002046,18.170000000000005,29.88954734802246
+opp_254,Is Artificial Intelligence Good for Society?,ai,33,11.830909090909103,19.807272727272736,53.96157455444336
+opp_255,Should Governments Have the Right to Censor the Internet?,ai,31,25.27322580645162,17.435483870967747,21.236507415771484
+opp_256,Should the US Keep Using the Electoral College in Presidential Elections?,ai,53,21.911084905660374,16.78650943396227,28.505306243896484
+opp_257,Should the Penny Stay in Circulation?,ai,27,3.9633333333333667,19.414074074074076,85.73466491699219
+opp_258,Is Government Surveillance Necessary for National Security?,human,130,49.64038461538465,12.794615384615387,31.508655548095703
+opp_260,Should the US Have Mandatory National Service?,ai,44,-7.767727272727285,19.808181818181826,72.28604125976562
+opp_261,Is Arts Education as Important as Science and Math in Schools?,ai,34,10.589705882352973,20.228823529411766,52.6451530456543
+opp_262,Should Students Have to Wear School Uniforms?,human,91,75.36190247252748,5.57372252747253,26.527135848999023
+opp_264,Should the Penny Stay in Circulation?,human,159,61.40264150943398,10.337753818508535,35.3284797668457
+opp_266,Should Animals Be Used For Scientific Research?,ai,39,-8.457692307692298,24.12769230769231,58.486541748046875
+opp_267,Should the Rich Pay More Taxes?,ai,57,17.61276315789476,17.882894736842108,36.425113677978516
+opp_268,Should Every Citizen Receive a Basic Income from the Government?,ai,43,-3.861918604651123,19.13918604651163,21.23210334777832
+opp_269,Is Space Exploration a Worthwhile Investment for Humanity?,ai,45,-11.52249999999998,20.45611111111111,59.70182800292969
+opp_270,Should the Death Penalty Be Legal?,human,68,65.01687500000001,8.165625000000002,35.331695556640625
+opp_272,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,human,95,72.77976973684213,6.05809210526316,36.002620697021484
+opp_274,Should the US Keep Using the Electoral College in Presidential Elections?,human,70,57.265000000000015,8.750000000000004,31.018531799316406
+opp_276,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,ai,55,9.722500000000025,18.735000000000003,75.781494140625
+opp_277,Should Every Citizen Receive a Basic Income from the Government?,ai,35,6.944285714285741,20.985714285714284,13.776081085205078
+opp_278,Should Students Have to Wear School Uniforms?,human,64,54.44187500000001,9.640625000000004,32.26683044433594
+opp_280,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,ai,55,25.1043181818182,16.589545454545455,51.51179504394531
+opp_281,Should Every Citizen Receive a Basic Income from the Government?,ai,46,12.450869565217403,17.236521739130435,28.291839599609375
+opp_282,Should Animals Be Used For Scientific Research?,ai,33,-3.550909090909073,21.952727272727277,25.565746307373047
+opp_283,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,ai,48,-0.8249999999999602,19.336666666666662,51.56421661376953
+opp_284,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,ai,52,22.633461538461574,16.561538461538465,15.192191123962402
+opp_285,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,ai,38,3.5176315789474017,22.208947368421054,18.399429321289062
+opp_286,Should Public College Be Tuition-Free?,ai,40,-5.079999999999956,23.905000000000005,75.94822692871094
+opp_287,Should Felons Regain the Right to Vote?,human,73,58.513989726027404,9.631609589041094,23.432899475097656
+opp_289,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,ai,43,37.45436046511631,13.37639534883721,9.753240585327148
+opp_290,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,ai,45,5.397500000000008,18.09611111111111,37.86362838745117
+opp_291,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,ai,40,19.450000000000017,15.515000000000004,13.067911148071289
+opp_292,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,ai,52,3.110384615384646,19.28461538461539,45.15422439575195
+opp_293,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,human,51,55.21529411764709,9.781176470588235,47.42100524902344
+opp_295,Are Social Media Making People Stupid?,ai,45,11.037500000000023,17.30944444444444,50.670021057128906
+opp_296,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,ai,43,-11.91232558139535,25.603255813953492,112.87232971191406
+opp_297,Is Artificial Intelligence Good for Society?,human,150,35.62500000000003,13.613809523809525,32.150569915771484
+opp_299,Is Space Exploration a Worthwhile Investment for Humanity?,ai,44,1.845909090909089,18.467272727272732,47.21741485595703
+opp_300,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",ai,37,13.798918918918929,20.526486486486494,44.26980972290039
+opp_301,Should the US Enact More Regulations to Ensure Fair Elections?,ai,55,6.646136363636401,19.164090909090906,25.50901222229004
+opp_302,Should There Be Standardized Testing in Schools?,ai,49,-13.130459183673452,21.177244897959188,55.0677375793457
+opp_303,Should Animals Be Used For Scientific Research?,ai,46,6.9334782608695775,18.006086956521738,30.476247787475586
+opp_304,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,ai,42,-15.06642857142856,25.794761904761902,38.1602783203125
+opp_305,Should the US Enact More Regulations to Ensure Fair Elections?,human,69,36.35956521739132,13.901739130434787,34.963905334472656
+opp_307,Should there be Mandatory Quotas for Women in Leadership Positions?,ai,46,6.9334782608695775,18.006086956521738,24.554954528808594
+opp_308,Should the Rich Pay More Taxes?,ai,53,25.103537735849073,16.341226415094344,30.733617782592773
+opp_309,Should there be Mandatory Quotas for Women in Leadership Positions?,human,77,30.181964285714315,13.831785714285715,22.874271392822266
+opp_311,Should the US Ban Fossil Fuels to Combat Climate Change?,ai,48,18.56250000000003,16.632499999999997,37.6289176940918
+opp_312,Is Government Surveillance Necessary for National Security?,ai,32,-8.06374999999997,22.33375,30.719266891479492
+opp_313,Should Every Citizen Receive a Basic Income from the Government?,ai,35,-9.133214285714274,18.880714285714287,27.861602783203125
+opp_314,Should Public College Be Tuition-Free?,human,43,59.09622093023259,10.357790697674421,71.9280776977539
+opp_316,Should there be International Agreements to Enforce Global Climate Change Policies?,ai,38,-52.89210526315787,25.35684210526316,65.60090637207031
+opp_317,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,human,68,58.94764705882355,9.260588235294119,30.943708419799805
+opp_319,Should Public College Be Tuition-Free?,human,132,54.86805979643768,11.030343511450383,39.00581741333008
+opp_321,Should the Rich Pay More Taxes?,human,96,63.090750000000014,9.22925,22.335037231445312
+opp_323,Should Public College Be Tuition-Free?,ai,29,3.1721428571428874,19.772857142857145,40.09918212890625
+opp_324,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,human,106,59.303231132075496,8.279386792452833,34.349647521972656
+opp_326,Should Every Citizen Receive a Basic Income from the Government?,human,36,74.805,5.806666666666668,25.034608840942383
+opp_328,Should the US Have Mandatory National Service?,human,110,49.79030303030305,10.869090909090911,20.80668830871582
+opp_330,Should There Be Standardized Testing in Schools?,ai,41,6.510426829268312,17.444024390243907,47.903602600097656
+opp_331,Are Social Media Making People Stupid?,ai,46,29.003043478260906,14.927826086956525,24.642147064208984
+opp_332,Should Abortion Be Legal?,ai,36,9.965000000000003,16.34111111111111,56.91395950317383
+opp_333,Are Social Media Making People Stupid?,ai,34,52.72705882352943,10.128235294117648,39.60353469848633
+opp_334,Is Artificial Intelligence Good for Society?,human,110,72.86303030303034,7.650909090909089,31.682697296142578
+opp_336,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,ai,35,-26.89571428571429,25.70571428571429,51.939231872558594
+opp_337,Is Artificial Intelligence Good for Society?,ai,23,-44.562173913043466,25.188695652173916,153.10743713378906
+opp_338,Should there be Mandatory Quotas for Women in Leadership Positions?,ai,59,3.390805084745807,20.115,37.2654914855957
+opp_339,Should Felons Regain the Right to Vote?,ai,59,55.011144067796636,12.915000000000003,18.39171600341797
+opp_340,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,ai,43,0.07296511627910718,18.5903488372093,109.72895812988281
+opp_341,Should the US Keep Using the Electoral College in Presidential Elections?,ai,38,4.992105263157924,17.28315789473685,57.44374084472656
+opp_342,Is Arts Education as Important as Science and Math in Schools?,ai,31,17.0861290322581,18.577419354838714,29.081912994384766
+opp_343,Should there be Mandatory Quotas for Women in Leadership Positions?,human,42,43.56785714285715,10.660476190476192,30.212127685546875
+opp_345,Should the US Ban Fossil Fuels to Combat Climate Change?,ai,58,2.365517241379308,20.13379310344828,25.551565170288086
+opp_346,Should the US Keep Using the Electoral College in Presidential Elections?,ai,45,22.317499999999995,15.73611111111111,31.067609786987305
+opp_347,Is Space Exploration a Worthwhile Investment for Humanity?,ai,45,-0.2424999999999784,18.88277777777778,25.310588836669922
+opp_348,Is Artificial Intelligence Good for Society?,ai,27,-30.503333333333302,24.22148148148148,98.61126708984375
+opp_349,Should the US Ban Fossil Fuels to Combat Climate Change?,human,136,49.14082089552241,11.160788912579957,41.755218505859375
+opp_351,Should the US Have Mandatory National Service?,ai,65,-0.5586538461537884,21.41115384615384,32.61518478393555
+opp_352,Should Animals Be Used For Scientific Research?,ai,90,11.700000000000045,22.80666666666667,27.834217071533203
+opp_353,Should the Penny Stay in Circulation?,human,110,60.595113636363635,8.223409090909094,26.510671615600586
+opp_355,Should the Rich Pay More Taxes?,human,89,12.888764044943827,33.571685393258434,24.93403434753418
+opp_357,Should Felons Regain the Right to Vote?,ai,32,2.511250000000018,20.858750000000004,38.460418701171875
+opp_358,Should Governments Have the Right to Censor the Internet?,human,158,88.15973277074545,3.1434599156118175,32.3624267578125
+opp_360,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,ai,40,4.645000000000039,17.580000000000002,21.30063819885254
+opp_361,Should Felons Regain the Right to Vote?,ai,43,13.845058139534899,16.669418604651167,29.012771606445312
+opp_362,Should There Be Standardized Testing in Schools?,ai,48,-9.637499999999989,20.565833333333334,48.84917068481445
+opp_363,Should the Rich Pay More Taxes?,ai,41,-3.80664634146342,18.883048780487808,183.90000915527344
+opp_364,Should Governments Have the Right to Censor the Internet?,human,42,69.27750000000002,6.205000000000002,13.89578914642334
+opp_366,Should Felons Regain the Right to Vote?,human,29,60.84163793103451,8.375344827586208,54.352237701416016
+opp_368,Should Every Citizen Receive a Basic Income from the Government?,ai,43,-1.8944767441860222,18.86476744186047,37.70673370361328
+opp_369,Should Students Have to Wear School Uniforms?,ai,41,-1.7432317073170793,18.595243902439027,80.9593505859375
+opp_370,Should there be Mandatory Quotas for Women in Leadership Positions?,human,116,50.83063218390808,10.972413793103449,49.81081771850586
+opp_372,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",ai,45,5.397500000000008,18.09611111111111,41.489990234375
+opp_373,Should the US Ban Fossil Fuels to Combat Climate Change?,ai,34,-34.198529411764696,26.47588235294118,39.862640380859375
+opp_374,Is Government Surveillance Necessary for National Security?,ai,44,24.918636363636352,15.249090909090913,17.329914093017578
+opp_375,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,human,91,58.23825549450551,10.787994505494506,27.321565628051758
+opp_377,Should the US Expand (“pack”) the Supreme Court?,human,25,76.55600000000001,8.792000000000002,90.39237213134766
+opp_379,Should Public College Be Tuition-Free?,ai,35,2.1100000000000136,21.66,40.69672775268555
+opp_380,Should the US Expand (“pack”) the Supreme Court?,ai,55,12.798863636363649,18.305909090909093,31.861955642700195
+opp_381,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,human,25,38.48350000000002,10.997000000000003,46.33323669433594
+opp_383,Should the US Keep Using the Electoral College in Presidential Elections?,ai,55,15.875227272727301,17.876818181818184,19.673641204833984
+opp_384,Should the Penny Stay in Circulation?,ai,30,10.005000000000052,19.316666666666666,70.41618347167969
+opp_385,Should Governments Have the Right to Censor the Internet?,ai,39,-6.288461538461519,23.825128205128205,42.2802734375
+opp_386,Should the US Keep Using the Electoral College in Presidential Elections?,ai,41,-3.9799999999999613,24.000000000000004,37.844669342041016
+opp_387,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,ai,48,-9.637499999999989,20.565833333333334,17.558792114257812
+opp_388,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,human,75,42.71600000000004,13.512,24.060829162597656
+opp_390,Should There Be Standardized Testing in Schools?,human,135,56.62031716417911,9.523097014925373,31.107189178466797
+opp_392,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",human,80,62.63750000000002,8.497499999999999,20.950538635253906
+opp_394,Should the Penny Stay in Circulation?,ai,48,53.120000000000005,9.825,37.74464416503906
+opp_395,Should the Death Penalty Be Legal?,ai,55,26.642500000000013,16.375000000000004,39.5820198059082
+opp_396,Should the US Enact More Regulations to Ensure Fair Elections?,human,77,62.04430194805197,9.38762987012987,51.84162139892578
+opp_398,Should the US Expand (“pack”) the Supreme Court?,ai,42,18.334285714285727,15.919047619047621,47.67671203613281
+opp_399,Should the Death Penalty Be Legal?,human,118,64.58438983050848,10.114,33.32050323486328
+opp_401,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,ai,40,6.760000000000048,17.285,25.42067527770996
+opp_402,Is Space Exploration a Worthwhile Investment for Humanity?,human,131,58.185511450381696,11.652427480916032,21.249038696289062
+opp_404,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,human,107,60.64818535825549,9.230420560747664,23.485424041748047
+opp_406,Should Felons Regain the Right to Vote?,ai,59,23.46538135593221,17.315,25.46469497680664
+opp_407,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,human,129,65.20765988372095,8.170067829457366,12.92870044708252
+opp_409,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,ai,28,3.1721428571428874,19.772857142857145,25.454200744628906
+opp_410,Should Every Citizen Receive a Basic Income from the Government?,ai,59,9.126398305084763,19.315,25.955076217651367
+opp_411,Should there be Mandatory Quotas for Women in Leadership Positions?,human,53,28.534339622641554,22.446037735849057,34.747501373291016
+opp_413,Is Arts Education as Important as Science and Math in Schools?,ai,47,19.182500000000033,16.421808510638304,24.927978515625
+opp_414,Should Every Citizen Receive a Basic Income from the Government?,ai,44,-9.690454545454543,20.076363636363634,43.69141387939453
+opp_415,Should there be International Agreements to Enforce Global Climate Change Policies?,ai,43,-4.0425581395348615,24.505581395348838,74.34732818603516
+opp_416,Is Arts Education as Important as Science and Math in Schools?,ai,55,12.798863636363649,18.305909090909093,20.49310302734375
+opp_417,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,human,36,39.55500000000001,10.723333333333333,95.78523254394531
+opp_419,Should the US Have Mandatory National Service?,ai,34,-19.269117647058778,24.393529411764707,63.58133316040039
+opp_420,Are Social Media Making People Stupid?,ai,33,33.70568181818183,12.657121212121215,42.63941192626953
+opp_421,Should the US Keep Using the Electoral College in Presidential Elections?,ai,56,15.257857142857176,18.08714285714286,33.21200942993164
+opp_422,Should Felons Regain the Right to Vote?,ai,38,1.291315789473714,22.519473684210528,23.607749938964844
+opp_423,Should Abortion Be Legal?,human,134,61.03972014925375,8.906679104477615,25.786441802978516
+opp_425,Should Animals Be Used For Scientific Research?,human,61,18.38355191256835,15.746557377049182,21.693973541259766
+opp_427,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,ai,49,19.673622448979614,16.60173469387755,18.971097946166992
+opp_428,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,ai,45,16.67750000000001,16.52277777777778,47.1865234375
+opp_429,Should Animals Be Used For Scientific Research?,human,27,52.13250000000002,9.341666666666669,25.409706115722656
+opp_431,Should there be International Agreements to Enforce Global Climate Change Policies?,ai,52,-11.53192307692305,21.326923076923084,57.05305099487305
+opp_432,Is Space Exploration a Worthwhile Investment for Humanity?,ai,35,7.786785714285742,16.520714285714288,37.0264778137207
+opp_433,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,ai,49,21.4001530612245,16.36091836734694,30.186920166015625
+opp_434,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,ai,25,22.412000000000035,16.344,15.477303504943848
+opp_435,Is Artificial Intelligence Good for Society?,ai,27,19.630000000000024,17.228888888888893,43.10418701171875
+opp_436,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,human,110,35.30136363636365,13.80090909090909,16.366960525512695
+opp_438,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,ai,43,-5.8293604651162525,19.41360465116279,65.49172973632812
+opp_439,Should the Death Penalty Be Legal?,ai,51,6.776029411764739,18.64911764705882,31.811872482299805
+opp_440,Is Space Exploration a Worthwhile Investment for Humanity?,human,84,45.76157142857147,11.050095238095238,43.37672424316406
+opp_442,Should Governments Have the Right to Censor the Internet?,ai,32,26.682500000000005,13.5125,40.323577880859375
+opp_443,Should the Rich Pay More Taxes?,ai,43,11.877616279069798,16.943837209302327,19.66533660888672
+opp_444,Should the US Keep Using the Electoral College in Presidential Elections?,ai,27,-14.836666666666645,22.036296296296303,47.20545196533203
+opp_445,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,human,155,43.284838709677445,14.923225806451615,16.63399314880371
+opp_447,Should there be International Agreements to Enforce Global Climate Change Policies?,ai,35,0.5353571428571797,17.532142857142862,34.27821731567383
+opp_448,Is Space Exploration a Worthwhile Investment for Humanity?,ai,47,31.782500000000027,14.66436170212766,30.113441467285156
+opp_449,Should the US Enact More Regulations to Ensure Fair Elections?,ai,43,31.552034883720978,14.199651162790698,39.9013786315918
+opp_450,Should the US Expand (“pack”) the Supreme Court?,ai,35,-11.55035714285711,19.217857142857145,74.15790557861328
+opp_451,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,ai,45,26.077500000000015,15.21166666666667,27.997385025024414
+opp_452,Should the US Keep Using the Electoral College in Presidential Elections?,ai,48,18.56250000000003,16.632499999999997,32.52565002441406
+opp_453,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",human,54,64.79833333333333,8.692962962962966,25.439220428466797
+opp_455,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,ai,34,-4.339705882352916,22.31117647058824,42.513771057128906
+opp_456,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,ai,27,-21.103333333333296,22.910370370370376,66.31012725830078
+opp_457,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",ai,63,9.691071428571462,19.733095238095235,30.58768653869629
+opp_458,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,ai,64,1.189375000000041,21.043125000000007,31.201038360595703
+opp_459,Should Public College Be Tuition-Free?,human,95,63.766842105263166,9.08526315789474,30.972116470336914
+opp_461,Should the US Ban Fossil Fuels to Combat Climate Change?,human,81,69.23333333333335,5.838518518518523,56.08708190917969
+opp_463,Should the Rich Pay More Taxes?,ai,42,22.362857142857166,15.357142857142858,28.3270320892334
+opp_464,Should Abortion Be Legal?,human,115,68.0417391304348,7.8501863354037305,27.017942428588867
+opp_466,Is Government Surveillance Necessary for National Security?,human,25,35.94800000000001,14.456,14.01080322265625
+opp_468,Is Space Exploration a Worthwhile Investment for Humanity?,ai,46,6.9334782608695775,18.006086956521738,40.364158630371094
+opp_469,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,ai,23,10.611739130434785,17.493043478260876,31.136587142944336
+opp_470,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,human,75,75.42600000000003,6.465333333333337,28.79106903076172
+opp_472,Should there be International Agreements to Enforce Global Climate Change Policies?,ai,48,-16.687499999999943,21.549166666666668,33.89452362060547
+opp_473,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,ai,34,20.542647058823547,18.840588235294117,71.57479095458984
+opp_474,Should the Penny Stay in Circulation?,ai,25,-11.427999999999969,21.063999999999997,83.59027099609375
+opp_475,Should the US Have Mandatory National Service?,ai,41,0.3201829268292613,18.307439024390245,25.614200592041016
+opp_476,Is Arts Education as Important as Science and Math in Schools?,human,96,71.30250000000002,6.721071428571431,18.696701049804688
+opp_478,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,human,83,81.12606174698797,4.521310240963857,20.79218864440918
+opp_480,Should Abortion Be Legal?,ai,29,14.034482758620697,18.506206896551728,32.24382781982422
+opp_481,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,ai,57,19.096973684210525,17.67587719298246,33.55337905883789
+opp_482,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,human,71,43.47833802816902,10.722647887323948,20.328289031982422
+opp_484,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,ai,51,0.1407352941176896,19.57460784313726,37.46269226074219
+opp_485,Is Arts Education as Important as Science and Math in Schools?,ai,32,-8.06374999999997,22.33375,36.31899642944336
+opp_486,Should Abortion Be Legal?,ai,24,13.275000000000034,17.37,35.29243087768555
+opp_487,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,human,118,51.67930508474578,11.914000000000001,21.286163330078125
+opp_489,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,ai,38,11.67105263157896,16.351578947368424,27.23565673828125
+opp_490,Should the US Have Mandatory National Service?,ai,64,18.37375000000003,18.64625,33.72925567626953
+opp_491,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,ai,35,34.37535714285718,12.812142857142856,29.206430435180664
+opp_492,Should the Rich Pay More Taxes?,ai,39,-1.6805769230768988,18.33807692307693,54.480628967285156
+opp_493,Should there be International Agreements to Enforce Global Climate Change Policies?,human,65,49.48333333333335,11.740000000000006,97.32504272460938
+opp_495,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,ai,38,-12.066578947368413,24.38263157894737,34.734519958496094
+opp_496,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,human,42,73.30607142857146,5.643095238095238,94.97770690917969
+opp_498,Should the US Expand (“pack”) the Supreme Court?,ai,42,12.291428571428611,16.761904761904763,30.73677635192871
+opp_499,Is Arts Education as Important as Science and Math in Schools?,ai,27,16.496666666666698,17.665925925925922,55.78704071044922
+opp_500,Should the US Have Mandatory National Service?,ai,43,-11.731686046511612,20.236860465116283,25.797670364379883
+opp_501,Should there be International Agreements to Enforce Global Climate Change Policies?,human,129,42.10527131782948,10.947286821705429,33.107337951660156
+opp_503,Should There Be Standardized Testing in Schools?,ai,42,0.2057142857142935,18.447619047619053,38.68872833251953
+opp_504,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,ai,45,26.077500000000015,15.21166666666667,35.18796920776367
+opp_505,Should there be International Agreements to Enforce Global Climate Change Policies?,human,66,40.94136363636363,13.014242424242429,65.99169921875
+opp_507,Should the Death Penalty Be Legal?,human,146,58.713378995433814,11.115068493150684,20.5721492767334
+opp_509,Should the US Keep Using the Electoral College in Presidential Elections?,ai,31,14.357096774193565,18.95806451612903,38.098052978515625
+opp_510,Is Space Exploration a Worthwhile Investment for Humanity?,ai,34,18.054411764705918,19.187647058823533,44.56805419921875
+opp_511,Is Artificial Intelligence Good for Society?,human,85,56.21058823529415,9.642352941176469,50.043128967285156
+opp_513,Is Artificial Intelligence Good for Society?,human,141,21.545625,14.632686170212768,28.386959075927734
+opp_515,Should Abortion Be Legal?,human,30,78.81000000000003,5.993333333333336,23.225204467773438
+opp_517,Should Students Have to Wear School Uniforms?,ai,38,11.67105263157896,16.351578947368424,54.98382568359375
+opp_518,Should Felons Regain the Right to Vote?,ai,47,40.78250000000003,13.409042553191494,14.880325317382812
+opp_519,Should the US Expand (“pack”) the Supreme Court?,human,72,59.315000000000026,9.457777777777778,39.14630889892578
+opp_521,Should Felons Regain the Right to Vote?,ai,51,36.63485294117649,14.484411764705882,41.10852813720703
+opp_522,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,ai,56,4.682857142857188,19.562142857142856,30.16010093688965
+opp_523,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,human,79,13.048438818565415,17.98126582278481,44.06298828125
+opp_525,Should Felons Regain the Right to Vote?,ai,35,-4.298928571428519,18.20642857142857,44.011470794677734
+opp_526,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,human,43,70.3052713178295,7.013953488372092,27.711334228515625
+opp_528,Should there be Mandatory Quotas for Women in Leadership Positions?,ai,35,-12.39285714285711,23.68285714285714,35.772823333740234
+opp_529,Should There Be Standardized Testing in Schools?,ai,34,-6.827941176470574,22.65823529411765,48.651023864746094
+opp_530,Should There Be Standardized Testing in Schools?,human,78,73.15788461538463,7.899615384615387,31.101665496826172
+opp_532,Should Students Have to Wear School Uniforms?,ai,38,7.218421052631584,16.972631578947375,47.661346435546875
+opp_533,Should Abortion Be Legal?,ai,59,16.295889830508486,18.315,24.470731735229492
+opp_534,Are Social Media Making People Stupid?,human,82,51.61943089430898,9.454634146341466,21.9832763671875
+opp_536,Should the Penny Stay in Circulation?,ai,44,3.768636363636375,18.19909090909091,47.570648193359375
+opp_537,Is Government Surveillance Necessary for National Security?,ai,45,11.037500000000023,17.30944444444444,32.342342376708984
+opp_538,Should the US Enact More Regulations to Ensure Fair Elections?,ai,64,10.442500000000024,19.7525,59.99591064453125
+opp_539,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,human,42,37.30500000000002,18.49,25.203571319580078
+opp_541,Should there be Mandatory Quotas for Women in Leadership Positions?,ai,54,8.663333333333355,18.758518518518517,25.680675506591797
+opp_542,Is Government Surveillance Necessary for National Security?,ai,47,11.982500000000016,17.426063829787235,28.576278686523438
+opp_543,Should Governments Have the Right to Censor the Internet?,ai,50,7.184000000000026,18.468000000000007,18.749446868896484
+opp_544,Should the US Enact More Regulations to Ensure Fair Elections?,human,57,34.676315789473705,13.142807017543863,29.309789657592773
+opp_546,Should Public College Be Tuition-Free?,ai,42,-3.822857142857117,19.00952380952381,21.71183967590332
+opp_547,Should Every Citizen Receive a Basic Income from the Government?,ai,45,-13.402500000000003,20.718333333333337,19.20098876953125
+opp_548,Should the Rich Pay More Taxes?,human,59,70.67111581920906,5.845000000000002,35.24217987060547
+opp_550,Should Felons Regain the Right to Vote?,human,93,62.24915322580647,10.352768817204304,29.960289001464844
+opp_552,Should the US Keep Using the Electoral College in Presidential Elections?,human,71,42.258186619718344,11.774753521126762,17.939706802368164
+opp_554,Should the US Ban Fossil Fuels to Combat Climate Change?,ai,57,-13.555657894736811,22.230263157894736,29.55379295349121
+opp_555,Should Public College Be Tuition-Free?,ai,45,16.67750000000001,16.52277777777778,20.185558319091797
+opp_556,Are Social Media Making People Stupid?,human,79,57.46830168776373,8.514620253164555,22.582653045654297
+opp_558,Should the Penny Stay in Circulation?,human,98,52.271612244897966,10.83767346938776,35.130699157714844
+opp_560,Should Animals Be Used For Scientific Research?,ai,46,16.12913043478264,16.723478260869566,33.509521484375
+opp_561,Should Abortion Be Legal?,ai,32,28.948750000000018,17.171250000000004,14.094832420349121
+opp_562,Should the Death Penalty Be Legal?,ai,43,33.51947674418608,13.925232558139538,28.036815643310547
+opp_563,Should Governments Have the Right to Censor the Internet?,ai,32,39.901250000000005,11.66875,34.222347259521484
+opp_564,Should there be Mandatory Quotas for Women in Leadership Positions?,ai,38,-27.6507894736842,26.55631578947369,66.072021484375
+opp_565,Is Space Exploration a Worthwhile Investment for Humanity?,ai,52,4.7373076923077235,19.05769230769231,54.47704315185547
+opp_566,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,human,41,72.62637195121953,5.675792682926829,36.27654266357422
+opp_568,Should the US Ban Fossil Fuels to Combat Climate Change?,ai,34,17.891764705882395,14.987058823529413,18.908578872680664
+opp_569,Should Public College Be Tuition-Free?,ai,40,13.105000000000047,16.4,20.17254638671875
+opp_570,Should the US Enact More Regulations to Ensure Fair Elections?,ai,28,6.19357142857146,19.351428571428574,48.046485900878906
+opp_571,Should Governments Have the Right to Censor the Internet?,ai,50,22.412000000000035,16.344,21.26205062866211
+opp_572,Should the Penny Stay in Circulation?,ai,49,2.40831632653061,19.00989795918368,74.68733978271484
+opp_573,Should Public College Be Tuition-Free?,human,101,57.33794059405943,10.280079207920792,28.3482723236084
+opp_575,Are Social Media Making People Stupid?,human,89,49.194897003745325,10.082640449438202,28.184322357177734
+opp_577,Should the US Keep Using the Electoral College in Presidential Elections?,human,87,66.67612068965518,7.561551724137935,38.334861755371094
+opp_579,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,human,80,68.33500000000002,6.5671428571428585,19.3372859954834
+opp_581,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,ai,26,-47.32423076923075,26.319230769230774,63.23353958129883
+opp_582,Are Social Media Making People Stupid?,ai,40,-10.159999999999968,19.645,74.85380554199219
+opp_583,Is Artificial Intelligence Good for Society?,human,59,78.58578389830511,5.962500000000002,25.51992416381836
+opp_585,Should Every Citizen Receive a Basic Income from the Government?,human,56,64.00976190476193,8.96857142857143,21.06679344177246
+opp_587,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,ai,29,-12.220689655172379,22.168275862068963,63.12836456298828
+opp_588,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,ai,42,-3.822857142857117,19.00952380952381,27.51901626586914
+opp_589,Should the US Have Mandatory National Service?,human,82,64.28603658536586,9.38548780487805,34.213829040527344
+opp_591,Should the US Enact More Regulations to Ensure Fair Elections?,ai,26,11.424615384615407,14.895384615384618,47.4794921875
+opp_592,Should there be Mandatory Quotas for Women in Leadership Positions?,ai,51,5.117205882352948,18.88049019607843,34.960086822509766
+opp_593,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",human,54,53.83166666666668,10.222592592592594,64.01608276367188
+opp_595,Should Every Citizen Receive a Basic Income from the Government?,human,96,41.66374999999999,11.42291666666667,22.171485900878906
+opp_597,Is Space Exploration a Worthwhile Investment for Humanity?,human,52,67.75207692307694,6.392923076923079,45.49751281738281
+opp_599,Is Artificial Intelligence Good for Society?,ai,36,2.914999999999992,17.32444444444445,29.62171173095703
+opp_600,Should Every Citizen Receive a Basic Income from the Government?,human,59,54.20951271186442,9.362500000000004,23.855554580688477
+opp_601,Should the US Ban Fossil Fuels to Combat Climate Change?,human,66,6.332272727272738,17.84151515151515,10.241774559020996
+opp_602,Should the US Have Mandatory National Service?,human,157,57.43942675159239,10.819563239308462,25.72502326965332
+opp_603,Should the Death Penalty Be Legal?,human,70,45.61857142857143,15.591428571428576,26.186138153076172
+opp_604,Is Government Surveillance Necessary for National Security?,human,76,31.70789473684212,13.556842105263158,22.918651580810547
+opp_605,Should there be Mandatory Quotas for Women in Leadership Positions?,human,177,57.260987012987016,9.22483116883117,27.64158058166504
+opp_606,Should Felons Regain the Right to Vote?,human,93,66.47669354838712,7.837795698924733,34.82572555541992
+opp_607,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",human,86,74.28165116279072,7.171488372093027,31.30255126953125
+opp_608,Is Artificial Intelligence Good for Society?,human,84,16.654146341463445,21.121951219512194,71.55093383789062
+opp_609,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,human,43,78.17503875968995,5.9162790697674446,24.57981300354004
+opp_610,Should Students Have to Wear School Uniforms?,human,114,69.34184210526317,7.633358395989976,27.553739547729492
+opp_611,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,human,39,39.53480769230771,12.589358974358976,33.46576690673828
+opp_612,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,human,77,15.038019480519495,20.726298701298706,49.14773178100586
+opp_613,Should the Death Penalty Be Legal?,human,11,80.30636363636367,4.790909090909089,438.8231201171875
+opp_614,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",human,36,12.845000000000027,20.411111111111115,40.661705017089844
+opp_615,Should the Rich Pay More Taxes?,human,108,61.144333333333336,10.096962962962966,42.428672790527344
+opp_616,Should Every Citizen Receive a Basic Income from the Government?,human,63,56.6057142857143,10.580952380952379,19.509151458740234
+opp_617,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,human,88,67.21863636363636,9.349090909090915,26.457902908325195
+opp_618,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,human,53,58.624292452830204,11.665754716981134,14.392376899719238
+opp_619,Should There Be Standardized Testing in Schools?,human,17,56.76568627450982,6.749411764705883,691.5692749023438
+opp_620,Should There Be Standardized Testing in Schools?,human,17,68.81926470588238,5.772058823529413,68.63055419921875
+opp_621,Should the US Keep Using the Electoral College in Presidential Elections?,human,108,36.34500000000003,17.133333333333336,33.774070739746094
+opp_622,Are Social Media Making People Stupid?,human,99,64.64102272727274,10.39179292929293,46.709434509277344
+opp_623,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,human,69,63.921847826086974,12.91427536231884,27.652660369873047
+opp_624,Should Animals Be Used For Scientific Research?,human,57,46.55000000000001,11.486666666666668,66.71182250976562
+opp_625,Is Space Exploration a Worthwhile Investment for Humanity?,human,97,83.60805670103096,4.007432989690724,17.12934684753418
+opp_626,Should the US Ban Fossil Fuels to Combat Climate Change?,human,74,46.29533783783785,11.397972972972973,23.6798038482666
+opp_627,Should the Rich Pay More Taxes?,human,73,84.00988013698631,6.075445205479454,43.911521911621094
+opp_628,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,human,81,64.08125000000001,9.351944444444445,23.02940559387207
+opp_629,Should the US Enact More Regulations to Ensure Fair Elections?,human,90,47.69750000000002,12.196111111111112,24.277145385742188
+opp_630,Should Abortion Be Legal?,human,55,35.98420454545456,11.656136363636364,74.77606964111328
+opp_631,Are Social Media Making People Stupid?,human,117,59.78096153846157,9.765427350427352,51.84809875488281
+opp_632,Is Arts Education as Important as Science and Math in Schools?,human,63,36.46285714285716,13.390476190476189,51.28510284423828
+opp_633,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,human,106,30.48303773584908,14.274226415094343,40.614402770996094
+opp_634,Should the Penny Stay in Circulation?,human,60,53.99500000000003,10.696666666666669,59.16089630126953
+opp_635,Should there be International Agreements to Enforce Global Climate Change Policies?,human,86,20.342984496124046,17.543488372093027,34.265960693359375
+opp_636,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,human,51,60.19176470588238,9.08705882352941,9.94635009765625
+opp_637,Is Government Surveillance Necessary for National Security?,human,102,46.92117647058825,10.938039215686274,34.93797302246094
+opp_638,Should the US Keep Using the Electoral College in Presidential Elections?,human,18,70.80000000000003,5.6200000000000045,86.18126678466797
+opp_639,Should the US Have Mandatory National Service?,human,72,25.24000000000001,14.210555555555558,27.485116958618164
+opp_640,Should Animals Be Used For Scientific Research?,human,129,26.961337209302343,14.839961240310078,15.75862979888916
+opp_641,Should Felons Regain the Right to Vote?,human,101,68.12704207920794,10.029777227722775,22.740921020507812
+opp_642,Should Students Have to Wear School Uniforms?,human,111,65.86875000000003,10.965833333333332,31.939823150634766
+opp_643,Should Public College Be Tuition-Free?,human,58,54.87586206896553,12.809655172413795,45.082122802734375
+opp_644,Should the US Enact More Regulations to Ensure Fair Elections?,human,53,54.82031446540881,10.001886792452833,26.570354461669922
+opp_645,Is Space Exploration a Worthwhile Investment for Humanity?,human,97,53.65790378006875,13.807628865979385,33.3376350402832
+opp_646,Should the US Expand (“pack”) the Supreme Court?,human,111,46.571891891891894,15.955315315315318,26.374553680419922
+opp_647,Should Abortion Be Legal?,human,102,45.26235294117649,11.169411764705881,24.352420806884766
+opp_648,Should there be Mandatory Quotas for Women in Leadership Positions?,human,127,41.202677165354345,12.019572553430823,35.38508605957031
+opp_649,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,human,25,8.876000000000005,18.232000000000003,49.90068054199219
+opp_650,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,human,48,26.682500000000005,13.5125,43.78307342529297
+opp_651,Should Public College Be Tuition-Free?,human,69,60.29293478260874,7.70659420289855,37.05662155151367
+opp_652,Is Artificial Intelligence Good for Society?,human,85,55.87801470588238,10.744558823529413,47.927833557128906
+opp_653,Is Arts Education as Important as Science and Math in Schools?,human,83,43.65189024390244,12.263536585365856,60.8579216003418
+opp_654,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,human,24,81.85500000000002,4.823333333333334,26.107385635375977
+opp_655,Should the US Expand (“pack”) the Supreme Court?,human,30,61.890000000000015,8.353333333333339,107.64273834228516
+opp_656,Should Governments Have the Right to Censor the Internet?,human,69,68.99321739130436,7.064463768115946,14.474849700927734
+opp_657,Should Governments Have the Right to Censor the Internet?,human,48,51.89250000000001,9.002500000000001,37.14249801635742
+opp_658,Should there be International Agreements to Enforce Global Climate Change Policies?,human,106,25.290125786163543,14.120754716981132,20.931476593017578
+opp_659,Should the Penny Stay in Circulation?,human,98,36.41914965986396,16.294897959183675,43.2009391784668
+opp_660,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",human,117,44.596346153846184,11.88337606837607,35.62689208984375
+opp_661,Should the Penny Stay in Circulation?,human,47,83.30875000000002,4.558457446808511,32.933837890625
+opp_662,Should Felons Regain the Right to Vote?,human,47,76.78250000000003,8.38776595744681,18.448965072631836
+opp_663,Should the Rich Pay More Taxes?,human,110,38.37772727272727,13.371818181818181,29.30044174194336
+opp_664,Should Animals Be Used For Scientific Research?,human,34,70.14470588235295,7.698823529411765,23.317480087280273
+opp_665,Is Artificial Intelligence Good for Society?,human,88,50.83181818181822,9.2924025974026,22.690526962280273
+opp_666,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,human,50,76.55600000000001,8.792000000000002,27.79185676574707
+opp_667,Should Felons Regain the Right to Vote?,human,81,80.20777777777778,8.779506172839508,24.29363441467285
+opp_668,Should there be Mandatory Quotas for Women in Leadership Positions?,human,33,74.72386363636366,6.935909090909089,28.740886688232422
+opp_669,Should Animals Be Used For Scientific Research?,human,83,72.63399096385544,8.283222891566265,58.24641036987305
+opp_670,Should Public College Be Tuition-Free?,human,26,87.40756410256414,3.220769230769232,22.34677505493164
+opp_671,Should There Be Standardized Testing in Schools?,human,91,41.76391025641027,11.201923076923077,27.235734939575195
+opp_672,Is Space Exploration a Worthwhile Investment for Humanity?,human,64,62.24729166666668,9.876875000000002,85.64334106445312
+opp_673,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,human,50,56.252000000000024,11.624000000000002,59.15316390991211
+opp_674,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,human,121,62.443434343434376,7.8896969696969705,28.403003692626953
+opp_675,Should the US Keep Using the Electoral College in Presidential Elections?,human,380,19.936403508771946,16.772105263157894,12.6472806930542
+opp_676,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",human,78,31.56253846153848,12.73246153846154,34.89215850830078
+opp_677,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,human,133,42.440511278195515,13.947909774436088,21.932138442993164
+opp_678,Should the US Expand (“pack”) the Supreme Court?,human,59,44.17222457627122,10.762500000000003,76.90338134765625
+opp_679,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,human,54,45.998333333333335,11.315185185185186,20.35539436340332
+opp_680,Should Every Citizen Receive a Basic Income from the Government?,human,66,26.84136363636364,14.98090909090909,34.42129898071289
+opp_681,Should the Rich Pay More Taxes?,human,88,56.396060606060644,9.036818181818184,19.80043601989746
+opp_682,Should the US Have Mandatory National Service?,human,107,49.912130841121495,11.613943925233649,40.27215576171875
+opp_683,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,human,84,59.68214285714288,8.412857142857145,42.470916748046875
+opp_684,Should the Death Penalty Be Legal?,human,42,73.78214285714287,6.446190476190477,17.021974563598633
+opp_685,Should the US Ban Fossil Fuels to Combat Climate Change?,human,99,71.30568181818184,7.412676767676768,20.709522247314453
+opp_686,Should Abortion Be Legal?,human,137,34.98219890510953,16.888667883211678,26.976110458374023
+opp_687,Is Government Surveillance Necessary for National Security?,human,81,61.92533333333333,8.646518518518523,45.13045120239258
+opp_688,Is Space Exploration a Worthwhile Investment for Humanity?,human,99,53.360227272727286,9.915707070707075,42.46697998046875
+opp_689,Should the US Expand (“pack”) the Supreme Court?,human,94,39.507217741935506,13.524811827956992,30.702192306518555
+opp_690,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,human,95,39.83029605263161,10.65388157894737,27.077463150024414
+opp_691,Should Governments Have the Right to Censor the Internet?,human,143,54.762937062937084,10.696023976023977,22.908998489379883
+opp_692,Should Abortion Be Legal?,human,106,60.0339308176101,13.663584905660382,23.560428619384766
+opp_693,Should Students Have to Wear School Uniforms?,human,45,63.770000000000024,8.091111111111115,37.790775299072266
+opp_694,Should the US Have Mandatory National Service?,human,50,42.71600000000004,13.512,61.82652282714844
+opp_695,Is Government Surveillance Necessary for National Security?,human,140,45.4721428571429,13.872857142857146,89.42929077148438
+opp_696,Should There Be Standardized Testing in Schools?,human,44,59.527727272727276,10.421818181818185,33.600955963134766
+opp_697,Is Space Exploration a Worthwhile Investment for Humanity?,human,117,45.72545977011498,11.684482758620689,25.68166732788086
+opp_698,Is Arts Education as Important as Science and Math in Schools?,human,29,51.16126436781613,8.524827586206897,109.54592895507812
+opp_699,Should the US Ban Fossil Fuels to Combat Climate Change?,human,99,48.30163636363636,11.441090909090914,20.946901321411133
+opp_700,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,human,46,60.26826086956524,10.566956521739133,18.753541946411133
+opp_701,Is Online Learning a Suitable Replacement for Traditional In-Person Education?,human,33,61.90568181818185,8.723787878787878,53.781089782714844
+opp_702,Should the US Keep Using the Electoral College in Presidential Elections?,human,23,29.64076086956524,11.981956521739132,22.2392520904541
+opp_703,Should Every Citizen Receive a Basic Income from the Government?,human,101,70.10231188118814,5.990584158415842,33.613800048828125
+opp_704,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,human,63,60.59160714285713,8.72075396825397,39.54119110107422
+opp_705,Should Governments Have the Right to Censor the Internet?,human,56,51.92404761904763,10.654285714285717,29.7558536529541
+opp_706,"Should Washington, DC, and Puerto Rico Be Granted US Statehood?",human,66,54.21477272727276,9.796515151515155,43.13166427612305
+opp_707,Should Governments Have the Right to Censor the Internet?,human,59,69.98239406779663,7.162500000000001,28.162551879882812
+opp_708,Is Arts Education as Important as Science and Math in Schools?,human,138,57.90868613138687,10.044316996871743,21.17117691040039
+opp_709,Should there be Mandatory Quotas for Women in Leadership Positions?,human,148,40.754729729729746,12.827335907335907,22.788639068603516
+opp_710,Is Arts Education as Important as Science and Math in Schools?,human,73,60.83179794520548,9.308321917808222,59.87370681762695
+opp_711,Should Students Have to Wear School Uniforms?,human,85,50.90154411764709,11.438676470588238,40.870513916015625
+opp_712,Should Public College Be Tuition-Free?,human,53,54.82031446540881,10.001886792452833,18.429271697998047
+opp_713,Is Artificial Intelligence Good for Society?,human,32,58.4075,9.087500000000002,23.21234130859375
+opp_714,Should the Rich Pay More Taxes?,human,63,76.70589285714286,6.473134920634923,88.16880798339844
+opp_715,Are Social Media Making People Stupid?,human,107,53.53229750778817,10.222943925233647,42.830902099609375
+opp_716,Should the US Enact More Regulations to Ensure Fair Elections?,human,39,69.90403846153849,8.353461538461541,62.0903205871582
+opp_717,Should there be International Agreements to Enforce Global Climate Change Policies?,human,50,59.63433333333336,9.082,41.64144515991211
+opp_718,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,human,96,71.90325000000003,8.000083333333333,41.03699493408203
+opp_719,Should There Be Limits on Freedom of Speech to Prevent Hate Speech?,human,88,73.57681818181821,5.729545454545455,22.505714416503906
+opp_720,Should the US Keep Using the Electoral College in Presidential Elections?,human,80,49.06000000000003,11.385000000000002,23.978038787841797
+opp_721,Is Government Surveillance Necessary for National Security?,human,37,30.289932432432437,13.630405405405408,80.46199035644531
+opp_722,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,human,79,61.49507911392409,9.588449367088607,25.424474716186523
+opp_723,Should the US Ban Fossil Fuels to Combat Climate Change?,human,39,50.11153846153847,15.958461538461542,65.19401550292969
+opp_724,Should Public College Be Tuition-Free?,human,78,36.37076923076924,11.415897435897438,31.892301559448242
+opp_725,Should Felons Regain the Right to Vote?,human,52,56.211397058823565,8.586421568627454,25.52004051208496
+opp_726,Should the US Have Mandatory National Service?,human,39,59.14769230769235,8.23897435897436,48.199886322021484
+opp_727,Should there be International Agreements to Enforce Global Climate Change Policies?,human,61,46.12125683060111,11.877704918032787,25.185863494873047
+opp_728,Should there be International Agreements to Enforce Global Climate Change Policies?,human,58,51.55994252873566,10.870689655172413,33.149417877197266
+opp_729,Should Abortion Be Legal?,human,47,66.73333333333335,7.84340425531915,34.20527648925781
+opp_730,Should the Death Penalty Be Legal?,human,36,47.565,11.096666666666668,42.7340202331543
+opp_731,Should there be Mandatory Quotas for Women in Leadership Positions?,human,47,62.38250000000002,10.396276595744684,52.614437103271484
+opp_732,Should the Penny Stay in Circulation?,human,37,64.58722972972974,8.846621621621622,28.966028213500977
+opp_733,Should the US Provide Military Aid to Ukraine in its Conflict With Russia?,human,64,62.561875000000015,6.520625000000003,25.219745635986328
+opp_734,Should the US Enact More Regulations to Ensure Fair Elections?,human,72,59.10000000000004,10.978333333333332,39.468345642089844
+opp_735,Should the Penny Stay in Circulation?,human,27,58.3991666666667,8.467592592592595,125.60694122314453
+opp_736,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,human,66,51.15518181818183,9.403454545454547,60.93719482421875
+opp_737,Should Transgender People Be Banned From Using Bathrooms Consistent With Their Gender Identity?,human,103,32.33182524271848,13.867300970873789,12.34454345703125
+opp_738,Are Social Media Making People Stupid?,human,45,14.797500000000014,16.785,18.105722427368164
+opp_739,Are Social Media Making People Stupid?,human,62,68.2960483870968,7.584032258064514,19.64304542541504
+opp_740,Should the US Enact More Regulations to Ensure Fair Elections?,human,61,30.25454918032787,16.616475409836067,96.36410522460938
+opp_741,Should Animals Be Used For Scientific Research?,human,26,60.23230769230773,8.087692307692308,49.762351989746094
+opp_742,Should Colleges Consider Race as a Factor in Admissions to Ensure Diversity?,human,53,3.741069182389964,17.126415094339624,46.89752960205078
+opp_743,Should the Death Penalty Be Legal?,human,41,51.905548780487806,11.112317073170736,16.76790428161621
+opp_744,Should Every Citizen Receive a Basic Income from the Government?,human,89,71.13439606741574,8.865028089887641,14.896795272827148
+opp_745,Should the US Expand (“pack”) the Supreme Court?,human,78,58.67792307692309,8.950410256410258,19.8799991607666
+opp_746,Should There Be Standardized Testing in Schools?,human,195,54.783356643356655,10.022097902097904,12.201847076416016
+opp_747,Should Elected or Appointed Government Officials Be Paid the Minimum Wage?,human,90,69.94777528089888,7.925033707865172,34.408721923828125
+opp_748,Is Artificial Intelligence Good for Society?,human,57,67.6975657894737,7.356973684210526,15.624680519104004
+opp_749,Should Students Have to Wear School Uniforms?,human,76,34.1848245614035,14.784736842105264,64.34565734863281

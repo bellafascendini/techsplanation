@@ -1,0 +1,621 @@
+---
+title: "Study 4 and analyses across Studies 3 and 4"
+author: "Bella Fascendini"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+```
+
+```{r packages}
+library(tidyverse)
+library(lme4)
+library(lmerTest)
+library(emmeans)
+library(psych)
+library(knitr)
+```
+
+Analyses of Study 4 (manipulating lexical complexity; preregistration:
+AsPredicted #328208) and the analyses that pool the written expert explanations from
+Studies 3 and 4. Each explanation appeared in three versions: the original and two LLM
+rewrites, requesting 60% fewer (`minus60`) or 20% more (`plus20`) BigWords (words with
+seven or more letters).
+
+Following the preregistration, each mixed model started with random slopes of version
+for participants (where possible) and explanations. If a model was singular or did not
+converge, the correlations among the random effects were removed first (`||`), and then
+the random slopes one at a time, starting with the smallest. The models below are the
+final ones.
+
+# Data
+
+```{r data}
+participants <- read_csv("../data/study4_data_participants_clean.csv")
+
+ratings <- read_csv("../data/study4_data_long_clean.csv") %>%
+  left_join(participants, by = "participant_id")
+
+# Average the three items of each measure, then average the six evaluation
+# measures into the composite. One row per participant and explanation.
+data <- ratings %>%
+  group_by(participant_id, stimulus_id, domain, version, hire = consultant_value,
+           ai_rating = ai_attribution_value, ai_use, hallucination, construct) %>%
+  summarise(score = mean(value), .groups = "drop") %>%
+  pivot_wider(names_from = construct, values_from = score) %>%
+  mutate(composite = (fluency + objectivity + competence + truth + understanding + quality) / 6,
+         version = factor(version, c("minus60", "original", "plus20")),
+         domain = factor(domain),
+         # Version as two numeric codes, used for the random slopes
+         more_vs_fewer        = case_match(version, "minus60" ~ -1/2, "original" ~ 0,   "plus20" ~ 1/2),
+         original_vs_rewrites = case_match(version, "minus60" ~ -1/3, "original" ~ 2/3, "plus20" ~ -1/3))
+
+# Sum-to-zero coding, so that effects are averaged across domains
+contrasts(data$domain) <- contr.sum(4)
+```
+
+## Participants and exclusions
+
+Exclusions are for all participants who completed the study; one participant met two
+exclusion criteria.
+
+```{r participants}
+summary(participants$age)
+sd(participants$age, na.rm = TRUE)
+count(participants, gender)
+count(participants, domain)
+
+excluded <- read_csv("../data/study4_data_participants_excluded.csv")
+nrow(excluded)
+sum(excluded$excluded_attention)
+sum(excluded$excluded_too_fast)
+```
+
+## Cronbach's alpha
+
+```{r cronbach}
+items <- ratings %>%
+  select(participant_id, stimulus_id, construct, original_idx, value) %>%
+  pivot_wider(names_from = c(construct, original_idx), values_from = value)
+
+# Composite (18 items)
+evaluation_items <- select(items, matches("fluency|objectivity|competence|truth|understanding|quality"))
+psych::alpha(evaluation_items)$total$raw_alpha
+
+psych::alpha(select(items, starts_with("deference")))$total$raw_alpha
+psych::alpha(select(items, starts_with("communication")))$total$raw_alpha
+psych::alpha(select(items, starts_with("expertise")))$total$raw_alpha
+psych::alpha(select(items, starts_with("certainty")))$total$raw_alpha
+psych::alpha(select(items, starts_with("need_deference")))$total$raw_alpha
+psych::alpha(select(items, starts_with("fluency")))$total$raw_alpha
+psych::alpha(select(items, starts_with("objectivity")))$total$raw_alpha
+psych::alpha(select(items, starts_with("competence")))$total$raw_alpha
+psych::alpha(select(items, starts_with("truth")))$total$raw_alpha
+psych::alpha(select(items, starts_with("understanding")))$total$raw_alpha
+psych::alpha(select(items, starts_with("quality")))$total$raw_alpha
+```
+
+# The explanations (Table S10)
+
+```{r text-features}
+liwc        <- read_csv("../text_features/study4_liwc.csv") %>% rename(version = ColumnID)
+readability <- read_csv("../text_features/study4_readability.csv")
+bertscore   <- read_csv("../text_features/study4_bertscore.csv")
+
+features <- liwc %>%
+  select(stimulus_id, version, Analytic, Clout, BigWords) %>%
+  left_join(readability, by = c("stimulus_id", "version")) %>%
+  left_join(select(bertscore, stimulus_id, version, bertscore_F1), by = c("stimulus_id", "version"))
+
+# One rewrite has no Clout score, so that explanation is left out of the Clout means
+no_clout <- features$stimulus_id[is.na(features$Clout)]
+features %>%
+  mutate(Clout = ifelse(stimulus_id %in% no_clout, NA, Clout)) %>%
+  group_by(version) %>%
+  summarise(across(c(Analytic, Clout, BigWords, fk_ease, fk_grade, wc, perplexity, bertscore_F1),
+                   ~ mean(.x, na.rm = TRUE))) %>%
+  kable(digits = 3)
+
+# Did BigWords change in the requested direction for every explanation?
+bigwords <- features %>%
+  select(stimulus_id, version, BigWords) %>%
+  pivot_wider(names_from = version, values_from = BigWords)
+sum(bigwords$minus60 < bigwords$original)
+sum(bigwords$plus20 > bigwords$original)
+
+# Largest difference in length between a rewrite and its original
+max(abs(bertscore$wc_diff))
+
+# Example 3 in the Supplementary Text
+features %>% filter(stimulus_id == "written_037") %>% select(version, BigWords, bertscore_F1)
+```
+
+# Effects of BigWords
+
+```{r settings}
+ctrl <- lmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 2e5))
+emm_options(lmer.df = "satterthwaite", lmerTest.limit = 2e5)
+
+# Order of the versions: fewer BigWords, original, more BigWords
+comparisons <- list("+20% vs -60%"     = c(-1, 0, 1),
+                    "original vs -60%" = c(-1, 1, 0),
+                    "+20% vs original" = c(0, -1, 1))
+```
+
+## Composite, deference, and willingness to hire
+
+```{r main-models}
+m_composite <- lmer(composite ~ version + domain + (1 | participant_id) +
+                      (more_vs_fewer || stimulus_id),
+                    data = data, control = ctrl)
+m_deference <- lmer(deference ~ version + domain + (1 | participant_id) +
+                      (more_vs_fewer || stimulus_id),
+                    data = data, control = ctrl)
+m_hire <- lmer(hire ~ version + domain + (1 | participant_id) +
+                 (more_vs_fewer + original_vs_rewrites || stimulus_id),
+               data = data, control = ctrl)
+```
+
+```{r main-contrasts}
+contrast_composite <- summary(contrast(emmeans(m_composite, ~ version), comparisons), infer = TRUE)
+contrast_deference <- summary(contrast(emmeans(m_deference, ~ version), comparisons), infer = TRUE)
+contrast_hire      <- summary(contrast(emmeans(m_hire, ~ version), comparisons), infer = TRUE)
+contrast_composite
+contrast_deference
+contrast_hire
+
+# Primary test: more vs. fewer BigWords, Holm correction across the composite and deference
+p.adjust(c(contrast_composite$p.value[1], contrast_deference$p.value[1]), "holm")
+
+# Comparisons with the originals, Holm correction across the four for the composite and
+# deference, and across the two for willingness to hire
+p.adjust(c(contrast_composite$p.value[2:3], contrast_deference$p.value[2:3]), "holm")
+p.adjust(contrast_hire$p.value[2:3], "holm")
+```
+
+## Mediation of deference by the composite (fig. S12A)
+
+More vs. fewer BigWords, with 20,000 Monte Carlo draws.
+
+```{r mediation}
+# (Models with random slopes for version were singular.)
+med_deference <- lmer(deference ~ composite + version + domain + (1 | participant_id) +
+                        (1 | stimulus_id),
+                      data = data, control = ctrl)
+
+a      <- contrast_composite[1, ]
+b      <- summary(med_deference)$coefficients["composite", ]
+direct <- summary(contrast(emmeans(med_deference, ~ version), comparisons[1]), infer = TRUE)
+total  <- contrast_deference[1, ]
+b
+direct
+
+# Indirect effect with a 95% Monte Carlo interval, and the proportion mediated
+set.seed(2026)
+a$estimate * b["Estimate"]
+draws <- rnorm(20000, a$estimate, a$SE) * rnorm(20000, b["Estimate"], b["Std. Error"])
+quantile(draws, c(.025, .975))
+a$estimate * b["Estimate"] / total$estimate
+
+# Save the estimates for the path diagram
+data.frame(a = a$estimate, a_p = a$p.value, b = b["Estimate"], b_p = b["Pr(>|t|)"],
+           direct = direct$estimate, direct_p = direct$p.value,
+           indirect = a$estimate * b["Estimate"],
+           ci_low = quantile(draws, .025), ci_high = quantile(draws, .975)) %>%
+  write_csv("../data/study4_mediation_estimates.csv")
+```
+
+## Communication ability, domain expertise, certainty, and need for deference
+
+```{r additional-measures}
+m_communication <- lmer(communication ~ version + domain + (1 | participant_id) +
+                          (more_vs_fewer || stimulus_id),
+                        data = data, control = ctrl)
+m_expertise <- lmer(expertise ~ version + domain + (1 | participant_id) +
+                      (more_vs_fewer + original_vs_rewrites | stimulus_id),
+                    data = data, control = ctrl)
+m_certainty <- lmer(certainty ~ version + domain + (1 | participant_id) +
+                      (more_vs_fewer + original_vs_rewrites | stimulus_id),
+                    data = data, control = ctrl)
+m_need_deference <- lmer(need_deference ~ version + domain + (1 | participant_id) +
+                           (more_vs_fewer + original_vs_rewrites || stimulus_id),
+                         data = data, control = ctrl)
+
+contrast_communication  <- summary(contrast(emmeans(m_communication, ~ version), comparisons), infer = TRUE)
+contrast_expertise      <- summary(contrast(emmeans(m_expertise, ~ version), comparisons), infer = TRUE)
+contrast_certainty      <- summary(contrast(emmeans(m_certainty, ~ version), comparisons), infer = TRUE)
+contrast_need_deference <- summary(contrast(emmeans(m_need_deference, ~ version), comparisons), infer = TRUE)
+contrast_communication
+contrast_expertise
+contrast_certainty
+contrast_need_deference
+
+# Holm correction across all 12 comparisons (three for each measure, in the order above)
+p.adjust(c(contrast_communication$p.value, contrast_expertise$p.value,
+           contrast_certainty$p.value, contrast_need_deference$p.value), "holm")
+```
+
+## The six measures in the composite
+
+```{r six-measures}
+m_fluency <- lmer(fluency ~ version + domain + (1 | participant_id) +
+                    (more_vs_fewer || stimulus_id),
+                  data = data, control = ctrl)
+m_objectivity <- lmer(objectivity ~ version + domain + (1 | participant_id) +
+                        (more_vs_fewer || stimulus_id),
+                      data = data, control = ctrl)
+m_competence <- lmer(competence ~ version + domain + (1 | participant_id) +
+                       (more_vs_fewer || stimulus_id),
+                     data = data, control = ctrl)
+m_truth <- lmer(truth ~ version + domain + (1 | participant_id) +
+                  (more_vs_fewer || stimulus_id),
+                data = data, control = ctrl)
+m_understanding <- lmer(understanding ~ version + domain + (1 | participant_id) +
+                          (more_vs_fewer + original_vs_rewrites | stimulus_id),
+                        data = data, control = ctrl)
+m_quality <- lmer(quality ~ version + domain + (1 | participant_id) +
+                    (more_vs_fewer || stimulus_id),
+                  data = data, control = ctrl)
+
+contrast_fluency       <- summary(contrast(emmeans(m_fluency, ~ version), comparisons), infer = TRUE)
+contrast_objectivity   <- summary(contrast(emmeans(m_objectivity, ~ version), comparisons), infer = TRUE)
+contrast_competence    <- summary(contrast(emmeans(m_competence, ~ version), comparisons), infer = TRUE)
+contrast_truth         <- summary(contrast(emmeans(m_truth, ~ version), comparisons), infer = TRUE)
+contrast_understanding <- summary(contrast(emmeans(m_understanding, ~ version), comparisons), infer = TRUE)
+contrast_quality       <- summary(contrast(emmeans(m_quality, ~ version), comparisons), infer = TRUE)
+contrast_fluency
+contrast_objectivity
+contrast_competence
+contrast_truth
+contrast_understanding
+contrast_quality
+
+# Holm correction across the six measures, separately for each comparison
+p_values <- rbind(fluency       = contrast_fluency$p.value,
+                  objectivity   = contrast_objectivity$p.value,
+                  competence    = contrast_competence$p.value,
+                  truth         = contrast_truth$p.value,
+                  understanding = contrast_understanding$p.value,
+                  quality       = contrast_quality$p.value)
+p_holm <- apply(p_values, 2, p.adjust, "holm")
+colnames(p_holm) <- names(comparisons)
+round(p_holm, 4)
+```
+
+## Are some measures affected more than others?
+
+Two measures are analyzed in one model, to test whether the effect of BigWords differs
+between them. Estimates are the effect on the second measure minus the effect on the first.
+
+```{r compare-measures}
+# Domain expertise vs. communication ability
+two_measures <- data %>%
+  pivot_longer(c(communication, expertise), names_to = "measure", values_to = "rating") %>%
+  mutate(measure = factor(measure, c("communication", "expertise")),
+         measure_code = ifelse(measure == "expertise", 1/2, -1/2))
+m_expertise_communication <- lmer(
+  rating ~ version * measure + domain + (measure_code | participant_id) +
+    (more_vs_fewer + original_vs_rewrites + measure_code + more_vs_fewer:measure_code || stimulus_id) +
+    (1 | participant_id:stimulus_id),
+  data = two_measures, control = ctrl)
+expertise_communication <- emmeans(m_expertise_communication, ~ version * measure) %>%
+  contrast(interaction = list(version = comparisons, measure = "revpairwise")) %>%
+  summary(infer = TRUE)
+expertise_communication
+
+# Author competence vs. fluency
+two_measures <- data %>%
+  pivot_longer(c(fluency, competence), names_to = "measure", values_to = "rating") %>%
+  mutate(measure = factor(measure, c("fluency", "competence")),
+         measure_code = ifelse(measure == "competence", 1/2, -1/2))
+m_competence_fluency <- lmer(
+  rating ~ version * measure + domain + (measure_code | participant_id) +
+    (more_vs_fewer + measure_code + more_vs_fewer:measure_code || stimulus_id) +
+    (1 | participant_id:stimulus_id),
+  data = two_measures, control = ctrl)
+competence_fluency <- emmeans(m_competence_fluency, ~ version * measure) %>%
+  contrast(interaction = list(version = comparisons, measure = "revpairwise")) %>%
+  summary(infer = TRUE)
+competence_fluency
+
+# Holm correction across the four preregistered comparisons (each rewrite condition and
+# the originals vs. fewer BigWords, for both pairs of measures)
+p.adjust(c(expertise_communication$p.value[1:2], competence_fluency$p.value[1:2]), "holm")
+```
+
+```{r compare-certainty}
+# Domain expertise vs. certainty (exploratory)
+two_measures <- data %>%
+  pivot_longer(c(certainty, expertise), names_to = "measure", values_to = "rating") %>%
+  mutate(measure = factor(measure, c("certainty", "expertise")),
+         measure_code = ifelse(measure == "expertise", 1/2, -1/2))
+m_expertise_certainty <- lmer(
+  rating ~ version * measure + domain + (measure_code | participant_id) +
+    ((more_vs_fewer + original_vs_rewrites) * measure_code || stimulus_id) +
+    (1 | participant_id:stimulus_id),
+  data = two_measures, control = ctrl)
+emmeans(m_expertise_certainty, ~ version * measure) %>%
+  contrast(interaction = list(version = comparisons[1], measure = "revpairwise"))
+
+# Willingness to hire vs. certainty (exploratory)
+two_measures <- data %>%
+  pivot_longer(c(certainty, hire), names_to = "measure", values_to = "rating") %>%
+  mutate(measure = factor(measure, c("certainty", "hire")),
+         measure_code = ifelse(measure == "hire", 1/2, -1/2))
+m_hire_certainty <- lmer(
+  rating ~ version * measure + domain + (measure_code | participant_id) +
+    ((more_vs_fewer + original_vs_rewrites) * measure_code || stimulus_id) +
+    (1 | participant_id:stimulus_id),
+  data = two_measures, control = ctrl)
+emmeans(m_hire_certainty, ~ version * measure) %>%
+  contrast(interaction = list(version = comparisons[1], measure = "revpairwise"))
+```
+
+## Mediation through domain expertise, fluency, and certainty (fig. S12C, exploratory)
+
+```{r parallel-mediation}
+parallel_model <- lmer(deference ~ expertise + fluency + certainty + version + domain +
+                         (1 | participant_id) + (more_vs_fewer + original_vs_rewrites | stimulus_id),
+                       data = data, control = ctrl)
+b      <- summary(parallel_model)$coefficients
+direct <- summary(contrast(emmeans(parallel_model, ~ version), comparisons), infer = TRUE)
+b[c("expertise", "fluency", "certainty"), ]
+
+# One row of results for each path, for each of the three comparisons
+parallel_results <- data.frame()
+for (i in 1:3) {
+  a_expertise <- contrast_expertise[i, ]
+  a_fluency   <- contrast_fluency[i, ]
+  a_certainty <- contrast_certainty[i, ]
+
+  expertise <- rnorm(20000, a_expertise$estimate, a_expertise$SE) *
+    rnorm(20000, b["expertise", "Estimate"], b["expertise", "Std. Error"])
+  fluency <- rnorm(20000, a_fluency$estimate, a_fluency$SE) *
+    rnorm(20000, b["fluency", "Estimate"], b["fluency", "Std. Error"])
+  certainty <- rnorm(20000, a_certainty$estimate, a_certainty$SE) *
+    rnorm(20000, b["certainty", "Estimate"], b["certainty", "Std. Error"])
+  all_three <- expertise + fluency + certainty
+
+  indirect <- c(a_expertise$estimate * b["expertise", "Estimate"],
+                a_fluency$estimate * b["fluency", "Estimate"],
+                a_certainty$estimate * b["certainty", "Estimate"])
+  parallel_results <- rbind(parallel_results, data.frame(
+    contrast = names(comparisons)[i],
+    path     = c("expertise", "fluency", "certainty", "total indirect", "direct", "total"),
+    estimate = c(indirect, sum(indirect), direct$estimate[i], contrast_deference$estimate[i]),
+    lower    = c(quantile(expertise, .025), quantile(fluency, .025), quantile(certainty, .025),
+                 quantile(all_three, .025), direct$lower.CL[i], contrast_deference$lower.CL[i]),
+    upper    = c(quantile(expertise, .975), quantile(fluency, .975), quantile(certainty, .975),
+                 quantile(all_three, .975), direct$upper.CL[i], contrast_deference$upper.CL[i])))
+}
+kable(parallel_results, digits = 2, row.names = FALSE)
+write_csv(parallel_results, "../data/study4_parallel_mediation.csv")
+```
+
+## Perceived understanding and need for deference
+
+Does the difference in need for deference between the originals and the rewrites with
+fewer BigWords remain after accounting for perceived understanding, fluency, and
+communication ability?
+
+```{r need-for-deference}
+need_1 <- lmer(need_deference ~ version + domain + (1 | participant_id) + (1 | stimulus_id),
+               data = data, control = ctrl)
+need_2 <- lmer(need_deference ~ version + understanding + domain + (1 | participant_id) +
+                 (1 | stimulus_id), data = data, control = ctrl)
+need_3 <- lmer(need_deference ~ version + understanding + fluency + communication + domain +
+                 (1 | participant_id) + (1 | stimulus_id), data = data, control = ctrl)
+contrast(emmeans(need_1, ~ version), comparisons)
+contrast(emmeans(need_2, ~ version), comparisons)
+contrast(emmeans(need_3, ~ version), comparisons)
+```
+
+## Perceived AI authorship (fig. S12B)
+
+0 = definitely written by a person, 100 = definitely generated by AI.
+
+```{r ai-authorship}
+m_ai_rating <- lmer(ai_rating ~ version + domain + (1 | participant_id) +
+                      (more_vs_fewer + original_vs_rewrites | stimulus_id),
+                    data = data, control = ctrl)
+summary(contrast(emmeans(m_ai_rating, ~ version), comparisons), infer = TRUE)
+emmeans(m_ai_rating, ~ version)
+```
+
+# Supplementary analyses
+
+## Differences across domains
+
+```{r domains}
+domain_composite <- lmer(composite ~ version * domain + (1 | participant_id) +
+                           (more_vs_fewer || stimulus_id), data = data, control = ctrl)
+domain_deference <- lmer(deference ~ version * domain + (1 | participant_id) +
+                           (more_vs_fewer || stimulus_id), data = data, control = ctrl)
+anova(domain_composite)
+anova(domain_deference)
+contrast(emmeans(domain_composite, ~ version | domain), comparisons)
+contrast(emmeans(domain_deference, ~ version | domain), comparisons)
+```
+
+## AI use and beliefs about hallucination
+
+```{r moderators}
+# AI use from 1 (never) to 5 (several times a day)
+data_ai_use <- data %>%
+  filter(!is.na(ai_use)) %>%
+  mutate(ai_use = as.numeric(factor(ai_use, c("never", "monthly", "weekly", "daily",
+                                              "multiple_daily"))))
+m_ai_use <- lmer(deference ~ version * ai_use + domain + (1 | participant_id) +
+                   (more_vs_fewer || stimulus_id), data = data_ai_use, control = ctrl)
+m_hallucination <- lmer(deference ~ version * hallucination + domain + (1 | participant_id) +
+                          (more_vs_fewer || stimulus_id), data = data, control = ctrl)
+anova(m_ai_use)
+anova(m_hallucination)
+```
+
+## Do the results hold with the excluded participants included?
+
+```{r all-participants}
+data_excluded <- read_csv("../data/study4_data_long_excluded.csv") %>%
+  left_join(excluded, by = "participant_id") %>%
+  group_by(participant_id, stimulus_id, domain, version, construct) %>%
+  summarise(score = mean(value), .groups = "drop") %>%
+  pivot_wider(names_from = construct, values_from = score) %>%
+  mutate(composite = (fluency + objectivity + competence + truth + understanding + quality) / 6)
+
+data_everyone <- bind_rows(data, data_excluded) %>%
+  mutate(version = factor(version, c("minus60", "original", "plus20")),
+         domain = factor(domain),
+         more_vs_fewer        = case_match(version, "minus60" ~ -1/2, "original" ~ 0,   "plus20" ~ 1/2),
+         original_vs_rewrites = case_match(version, "minus60" ~ -1/3, "original" ~ 2/3, "plus20" ~ -1/3))
+contrasts(data_everyone$domain) <- contr.sum(4)
+n_distinct(data_everyone$participant_id)
+
+everyone_composite <- lmer(composite ~ version + domain + (1 | participant_id) +
+                             (more_vs_fewer + original_vs_rewrites | stimulus_id),
+                           data = data_everyone, control = ctrl)
+everyone_deference <- lmer(deference ~ version + domain + (1 | participant_id) +
+                             (more_vs_fewer + original_vs_rewrites | stimulus_id),
+                           data = data_everyone, control = ctrl)
+summary(contrast(emmeans(everyone_composite, ~ version), comparisons[1]), infer = TRUE)
+summary(contrast(emmeans(everyone_deference, ~ version), comparisons[1]), infer = TRUE)
+```
+
+## Standardized effect sizes and sensitivity (Table S12)
+
+d is the difference divided by the total SD: the square root of the summed participant,
+explanation, and residual variances from a model with random intercepts only (Westfall,
+Kenny & Judd, 2014). The minimum detectable effect (MDE) is for 80% power.
+
+```{r effect-sizes, results='asis'}
+results <- list(composite = contrast_composite, deference = contrast_deference,
+                hire = contrast_hire, fluency = contrast_fluency,
+                communication = contrast_communication, competence = contrast_competence,
+                expertise = contrast_expertise)
+
+for (measure in names(results)) {
+  data$outcome <- data[[measure]]
+  intercepts_only <- lmer(outcome ~ version + domain + (1 | participant_id) + (1 | stimulus_id),
+                          data = data, control = ctrl)
+  total_sd <- sqrt(sum(as.data.frame(VarCorr(intercepts_only))$vcov))
+
+  result <- results[[measure]]
+  print(kable(data.frame(
+    measure, contrast = result$contrast,
+    d = result$estimate / total_sd,
+    lower = result$lower.CL / total_sd, upper = result$upper.CL / total_sd,
+    MDE = (qt(.975, result$df) + qt(.80, result$df)) * result$SE / total_sd), digits = 3))
+}
+```
+
+# Studies 3 and 4 combined
+
+The 56 written expert explanations were rated in both studies: as originals and LLM
+rewrites in Study 3, and as originals and rewrites with fewer or more BigWords in Study 4.
+
+```{r cross-study-data}
+written3 <- read_csv("../../study-3/data/study3_data_long_clean.csv") %>%
+  left_join(read_csv("../../study-3/data/study3_data_participants_clean.csv"), by = "participant_id") %>%
+  filter(modality == "written") %>%
+  group_by(participant_id, stimulus_id, domain, version, hire = consultant_value,
+           ai_rating = ai_attribution_value, construct) %>%
+  summarise(score = mean(value), .groups = "drop") %>%
+  pivot_wider(names_from = construct, values_from = score) %>%
+  mutate(composite = (fluency + objectivity + competence + truth + understanding + quality) / 6,
+         version = recode(version, rewrite = "llm_rewrite"),
+         study = "Study 3")
+
+bigwords3 <- read_csv("../../study-3/text_features/study3_liwc.csv") %>%
+  filter(explanation_type == "written", ColumnID == "rewrite") %>%
+  mutate(version = "llm_rewrite")
+bigwords <- bind_rows(liwc, bigwords3) %>% select(stimulus_id, version, BigWords)
+
+both_studies <- bind_rows(mutate(data, study = "Study 4"), written3) %>%
+  mutate(participant_id = paste(study, participant_id)) %>%
+  left_join(bigwords, by = c("stimulus_id", "version")) %>%
+  mutate(version = factor(version, c("minus60", "original", "llm_rewrite", "plus20")),
+         study = factor(study), domain = factor(domain),
+         # 1 for each rewrite and 0 otherwise, used for the random slopes
+         minus60 = as.numeric(version == "minus60"),
+         llm_rewrite = as.numeric(version == "llm_rewrite"),
+         plus20 = as.numeric(version == "plus20"),
+         # BigWords per 10 percentage points, centered, and squared
+         bigwords = (BigWords - mean(BigWords)) / 10,
+         bigwords_squared = bigwords^2)
+contrasts(both_studies$study) <- contr.sum(2)
+contrasts(both_studies$domain) <- contr.sum(4)
+
+both_studies %>% group_by(version) %>% summarise(ratings = n(), BigWords = mean(BigWords))
+```
+
+## Comparing the four versions
+
+```{r four-versions}
+four_composite <- lmer(composite ~ version + study + domain + (1 | participant_id) +
+                         (minus60 + llm_rewrite + plus20 || stimulus_id),
+                       data = both_studies, control = ctrl)
+four_deference <- lmer(deference ~ version + study + domain + (1 | participant_id) +
+                         (minus60 + llm_rewrite + plus20 || stimulus_id),
+                       data = both_studies, control = ctrl)
+four_hire <- lmer(hire ~ version + study + domain + (1 | participant_id) +
+                    (minus60 + plus20 || stimulus_id),
+                  data = both_studies, control = ctrl)
+four_ai_rating <- lmer(ai_rating ~ version + study + domain + (1 | participant_id) +
+                         (minus60 + llm_rewrite + plus20 | stimulus_id),
+                       data = both_studies, control = ctrl)
+
+# Study 3 rewrites vs. the other versions (order: -60%, original, Study 3 rewrite, +20%)
+rewrite_comparisons <- list("LLM rewrite (Study 3) vs original" = c(0, -1, 1, 0),
+                            "LLM rewrite (Study 3) vs +20%"     = c(0, 0, 1, -1),
+                            "LLM rewrite (Study 3) vs -60%"     = c(-1, 0, 1, 0))
+contrast(emmeans(four_composite, ~ version), rewrite_comparisons)
+contrast(emmeans(four_deference, ~ version), rewrite_comparisons)
+contrast(emmeans(four_hire, ~ version), rewrite_comparisons)
+contrast(emmeans(four_ai_rating, ~ version), rewrite_comparisons)
+```
+
+## Does adding BigWords have diminishing returns?
+
+A negative squared term means that the benefit of more BigWords gets smaller.
+
+```{r bigwords-curve}
+curve_composite <- lmer(composite ~ bigwords + bigwords_squared + study + domain +
+                          (1 | participant_id) + (bigwords + bigwords_squared || stimulus_id),
+                        data = both_studies, control = ctrl)
+curve_deference <- lmer(deference ~ bigwords + bigwords_squared + study + domain +
+                          (1 | participant_id) + (bigwords || stimulus_id),
+                        data = both_studies, control = ctrl)
+curve_hire <- lmer(hire ~ bigwords + bigwords_squared + study + domain +
+                     (1 | participant_id) + (bigwords || stimulus_id),
+                   data = both_studies, control = ctrl)
+curve_ai_rating <- lmer(ai_rating ~ bigwords + bigwords_squared + study + domain +
+                          (1 | participant_id) + (bigwords + bigwords_squared | stimulus_id),
+                        data = both_studies, control = ctrl)
+summary(curve_composite)$coefficients
+summary(curve_deference)$coefficients
+summary(curve_hire)$coefficients
+summary(curve_ai_rating)$coefficients
+```
+
+# Save the estimates for Fig 4 and fig. S12B
+
+```{r figure-values}
+bind_rows(
+  composite     = as_tibble(emmeans(m_composite, ~ version)),
+  deference     = as_tibble(emmeans(m_deference, ~ version)),
+  hire          = as_tibble(emmeans(m_hire, ~ version)),
+  need_deference = as_tibble(emmeans(m_need_deference, ~ version)),
+  fluency       = as_tibble(emmeans(m_fluency, ~ version)),
+  communication = as_tibble(emmeans(m_communication, ~ version)),
+  competence    = as_tibble(emmeans(m_competence, ~ version)),
+  expertise     = as_tibble(emmeans(m_expertise, ~ version)),
+  ai_rating     = as_tibble(emmeans(m_ai_rating, ~ version)),
+  .id = "measure") %>%
+  select(measure, version, mean = emmean, lower = lower.CL, upper = upper.CL) %>%
+  write_csv("../data/study4_figure_means.csv")
+```

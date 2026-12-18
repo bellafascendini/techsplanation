@@ -1,0 +1,577 @@
+---
+title: "Study 2 Power Analysis"
+author: "Bella Fascendini"
+date: "`r format(Sys.Date(), '%B %d, %Y')`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: show
+    theme: flatly
+    df_print: kable
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+```
+
+# Overview
+
+Simulation-based power analysis for Study 2. Datasets are simulated
+from a generative model whose parameters are estimated from Study 1;
+the preregistered Study 2 model is refit on each simulated dataset,
+and empirical power is the proportion of significant tests. With
+`RUN_SIMULATION <- FALSE`, the report uses the saved results of the simulations
+(`study2_power_by_N.csv`).
+
+We evaluate **two candidate designs** at a range of sample sizes:
+
+- **Between-subjects** — each participant rates 1 response; source is
+  between-subjects (4 levels: Original + 3 LLMs).
+- **Within-subjects** — each participant rates 4 responses, one per
+  source (the Study 1 design).
+
+**Primary tests (9 total).** 3 LLM-vs-Original contrasts (Claude, GPT,
+Gemini) × 2 outcomes (composite measure, deference) = 6 main-effect
+contrasts; plus 3 indirect-effect tests (composite measure mediating each
+LLM's effect on deference). Each contrast is tested at α = .05 (no
+multiple-comparisons correction — each is a separately planned primary
+test).
+
+**Method note.** Generative-model parameters are taken from intercept-only
+Study 1 fits (`(1|participant) + (1|stimulus)`), matching the methodology of
+`study1_power_analysis.Rmd`. The same parameters feed both designs so the
+within-vs-between comparison is valid.
+
+```{r packages}
+suppressMessages({
+  library(tidyverse)
+  library(lme4)
+  library(lmerTest)
+  library(emmeans)
+  library(knitr)
+})
+```
+
+# 1. Configuration
+
+```{r config}
+# Study 1 data
+STUDY1_DATA_PATH <- "../../study-1/data/study1_data_long_clean.csv"
+
+ALPHA              <- 0.05
+STUDY2_STIM_PER_DOM  <- 12
+
+DOMAINS            <- c("moral", "medical", "financial", "legal")
+SOURCE_LEVELS      <- c("ORIGINAL", "LLM_REWRITE", "HUMAN_REWRITE")  # Study 1
+STUDY2_LLMS          <- c("CLAUDE", "GPT", "GEMINI")
+STUDY2_SOURCES_4     <- c("ORIGINAL", STUDY2_LLMS)
+COMPOSITE_CONSTRUCTS <- c("fluency", "objectivity", "competence",
+                          "truth", "understanding", "quality")
+
+# Simulation settings
+RUN_SIMULATION  <- FALSE           # TRUE reruns the simulations; FALSE reads the saved results
+N_SIMS          <- 1000            # simulated datasets per N
+N_MC_DRAWS      <- 5000            # Monte Carlo draws per indirect-effect CI
+N_GRID_BETWEEN  <- c(480, 720, 960, 1200, 1500, 1800, 2400)
+N_GRID_WITHIN   <- c(120, 200, 300, 480, 720, 960)
+
+# Cores: SLURM allocation on the cluster, else local
+.slurm_cores <- Sys.getenv("SLURM_CPUS_PER_TASK", unset = "")
+N_CORES <- if (nzchar(.slurm_cores)) {
+  as.integer(.slurm_cores)
+} else {
+  max(1L, parallel::detectCores() - 1L)
+}
+
+ctrl <- lmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 2e5))
+
+```
+
+# 2. Load Study 1 data and build the two outcomes
+
+`deference` = mean of the 3 deference items. `composite_measure` = mean of
+the 18 items across the six non-deference constructs.
+
+```{r load-build}
+df <- read_csv(STUDY1_DATA_PATH, show_col_types = FALSE) %>%
+  left_join(read_csv("../../study-1/data/study1_data_participants_clean.csv", show_col_types = FALSE),
+            by = "participant_id") %>%
+  rename(source = condition) %>%
+  mutate(source = factor(source, levels = SOURCE_LEVELS),
+         domain = factor(domain, levels = DOMAINS))
+
+n_study1 <- n_distinct(df$participant_id)
+
+construct_scores <- df %>%
+  group_by(participant_id, stimulus_id, source, domain, construct) %>%
+  summarise(score = mean(value, na.rm = TRUE), .groups = "drop")
+
+deference_scores <- construct_scores %>%
+  filter(construct == "deference") %>% select(-construct)
+
+composite_scores <- construct_scores %>%
+  filter(construct %in% COMPOSITE_CONSTRUCTS) %>%
+  group_by(participant_id, stimulus_id, source, domain) %>%
+  summarise(score = mean(score, na.rm = TRUE), .groups = "drop")
+
+joined <- deference_scores %>%
+  rename(deference = score) %>%
+  left_join(composite_scores %>% rename(composite_measure = score),
+            by = c("participant_id", "stimulus_id", "source", "domain"))
+
+cat(sprintf("Study 1 retained participants: %d\n", n_study1))
+cat(sprintf("composite_measure rows: %d | deference rows: %d\n",
+            nrow(composite_scores), nrow(deference_scores)))
+```
+
+# 3. Generative-model parameters
+
+Intercept-only Study 1 fits (`(1|participant) + (1|stimulus)`) supply both
+the effect sizes and the variance components for the simulated data.
+
+```{r dgp-params}
+fit_io <- function(formula, data) {
+  d <- data %>% mutate(source = droplevels(factor(source, levels = SOURCE_LEVELS)),
+                       domain = factor(domain, levels = DOMAINS))
+  contrasts(d$domain) <- contr.sum(length(levels(d$domain)))
+  lmer(formula, data = d, REML = TRUE, control = ctrl)
+}
+
+# LLM-vs-Original contrast; positive values mean higher ratings for LLM rewrites
+extract_a <- function(model) {
+  con <- as.data.frame(summary(contrast(
+    emmeans(model, ~ source), method = "pairwise", adjust = "none")))
+  r <- con[con$contrast == "ORIGINAL - LLM_REWRITE", ]
+  -r$estimate
+}
+
+extract_vc <- function(model) {
+  vc <- as.data.frame(VarCorr(model))
+  list(sd_pid   = vc$sdcor[vc$grp == "participant_id" & vc$var1 == "(Intercept)"],
+       sd_stim  = vc$sdcor[vc$grp == "stimulus_id"    & vc$var1 == "(Intercept)"],
+       sd_resid = vc$sdcor[vc$grp == "Residual"])
+}
+
+# Composite main-effect model
+fit_comp <- fit_io(score ~ source * domain + (1|participant_id) + (1|stimulus_id),
+                   composite_scores)
+# Deference main-effect model
+fit_def  <- fit_io(score ~ source * domain + (1|participant_id) + (1|stimulus_id),
+                   deference_scores)
+# Model of deference that includes the composite (for the b path)
+fit_y    <- fit_io(deference ~ composite_measure + source * domain
+                     + (1|participant_id) + (1|stimulus_id),
+                   joined)
+
+# --- effect sizes ---
+a_comp      <- extract_a(fit_comp)                       # source -> composite
+a_def_total <- extract_a(fit_def)                        # source -> deference (total)
+b_true      <- fixef(fit_y)["composite_measure"]         # composite -> deference
+c_prime     <- a_def_total - a_comp * b_true             # direct source -> deference
+
+# --- baselines & variance components ---
+mu_comp     <- mean(composite_scores$score, na.rm = TRUE)
+mu_def      <- mean(deference_scores$score, na.rm = TRUE)
+vc_comp     <- extract_vc(fit_comp)   # to simulate the composite
+vc_def_main <- extract_vc(fit_def)    # to simulate deference
+vc_def_y    <- extract_vc(fit_y)      # to simulate deference from the composite (mediation)
+
+params_tbl <- tibble(
+  Parameter = c("mu_comp", "mu_def", "a (source->composite)",
+                "a (source->deference, total)", "b (composite->deference)",
+                "c' (direct source->deference)",
+                "composite sd_pid", "composite sd_stim", "composite sd_resid",
+                "deference sd_pid", "deference sd_stim", "deference sd_resid"),
+  Value = round(c(mu_comp, mu_def, a_comp, a_def_total, b_true, c_prime,
+                  vc_comp$sd_pid, vc_comp$sd_stim, vc_comp$sd_resid,
+                  vc_def_main$sd_pid, vc_def_main$sd_stim, vc_def_main$sd_resid), 3)
+)
+kable(params_tbl, caption = "Generative-model parameters (from intercept-only Study 1 fits)")
+```
+
+> **Effect-size assumption.** Each of the 3 Study 2 LLMs is assumed to
+> produce the same LLM-vs-Original effect that Study 1 observed for its
+> single LLM. If a model produces a weaker rewrite effect, its contrasts
+> will be less powered than the simulation suggests.
+
+# 4. Functions used in the simulations
+
+```{r sim-helpers}
+# Fit a model, simplifying the random effects if needed (maximal, zero-correlation,
+# then intercept-only)
+fit_ladder <- function(formulas, data) {
+  for (f in formulas) {
+    m <- tryCatch(suppressWarnings(suppressMessages(
+      lmer(f, data = data, REML = TRUE, control = ctrl))),
+      error = function(e) NULL)
+    if (!is.null(m) && !isSingular(m)) return(m)
+  }
+  m  # last attempt (may be singular / NULL)
+}
+
+# 3 LLM-vs-Original p-values from a fitted Study 2 model
+extract_llm_pvals <- function(model) {
+  if (is.null(model)) return(setNames(rep(NA_real_, 3), STUDY2_LLMS))
+  con <- tryCatch(suppressMessages(as.data.frame(summary(contrast(
+    emmeans(model, ~ source),
+    method = list(CLAUDE = c(-1,1,0,0), GPT = c(-1,0,1,0), GEMINI = c(-1,0,0,1)),
+    adjust = "none")))), error = function(e) NULL)
+  if (is.null(con)) return(setNames(rep(NA_real_, 3), STUDY2_LLMS))
+  setNames(con$p.value[match(STUDY2_LLMS, con$contrast)], STUDY2_LLMS)
+}
+
+# a path (effect on the composite) and its SE for one LLM
+extract_a_for_llm <- function(model, llm) {
+  cw <- switch(llm, CLAUDE = c(-1,1,0,0), GPT = c(-1,0,1,0), GEMINI = c(-1,0,0,1))
+  con <- tryCatch(suppressMessages(as.data.frame(summary(contrast(
+    emmeans(model, ~ source), method = setNames(list(cw), llm),
+    adjust = "none")))), error = function(e) NULL)
+  if (is.null(con) || nrow(con) == 0) return(list(est = NA, se = NA))
+  list(est = con$estimate[1], se = con$SE[1])
+}
+```
+
+# 5. Between-subjects design
+
+Each participant contributes one observation. Model:
+`outcome ~ source * domain + (source | stimulus_id)` (no participant
+random effect, because each participant gives one observation). Random effects are simplified if needed: `(source|stim)` → `(source||stim)`
+→ `(1|stim)`.
+
+```{r between-builder}
+# 4 sources × 4 domains × 12 explanations = 192 combinations, filled in turn
+build_design_between <- function(N) {
+  cells <- expand.grid(source = STUDY2_SOURCES_4, domain = DOMAINS,
+                       stim = seq_len(STUDY2_STIM_PER_DOM),
+                       stringsAsFactors = FALSE)
+  cells$stimulus_id <- paste0(cells$domain, "_", cells$stim)
+  d <- cells[rep(seq_len(nrow(cells)), ceiling(N / nrow(cells))), ][seq_len(N), ]
+  d$participant_id <- seq_len(N)
+  d$source <- factor(d$source, levels = STUDY2_SOURCES_4)
+  d$domain <- factor(d$domain, levels = DOMAINS)
+  rownames(d) <- NULL
+  d
+}
+```
+
+```{r between-simulators}
+simulate_primary_between <- function(N) {
+  sim <- build_design_between(N)
+  contrasts(sim$domain) <- contr.sum(length(DOMAINS))
+  stim_ids <- sort(unique(sim$stimulus_id))
+  is_llm <- as.integer(sim$source != "ORIGINAL")
+
+  sc <- setNames(rnorm(length(stim_ids), 0, vc_comp$sd_stim),     stim_ids)
+  sd <- setNames(rnorm(length(stim_ids), 0, vc_def_main$sd_stim), stim_ids)
+
+  sim$composite_measure <- mu_comp + a_comp * is_llm + sc[sim$stimulus_id] +
+    rnorm(nrow(sim), 0, sqrt(vc_comp$sd_pid^2 + vc_comp$sd_resid^2))
+  sim$deference <- mu_def + a_def_total * is_llm + sd[sim$stimulus_id] +
+    rnorm(nrow(sim), 0, sqrt(vc_def_main$sd_pid^2 + vc_def_main$sd_resid^2))
+
+  mods <- function(dv) list(
+    as.formula(paste(dv, "~ source * domain + (source | stimulus_id)")),
+    as.formula(paste(dv, "~ source * domain + (source || stimulus_id)")),
+    as.formula(paste(dv, "~ source * domain + (1 | stimulus_id)")))
+  p_comp <- extract_llm_pvals(fit_ladder(mods("composite_measure"), sim))
+  p_def  <- extract_llm_pvals(fit_ladder(mods("deference"),         sim))
+
+  p_all <- setNames(
+    c(unname(p_comp["CLAUDE"]), unname(p_comp["GPT"]), unname(p_comp["GEMINI"]),
+      unname(p_def["CLAUDE"]),  unname(p_def["GPT"]),  unname(p_def["GEMINI"])),
+    c("comp_Claude","comp_GPT","comp_Gemini","def_Claude","def_GPT","def_Gemini"))
+  if (any(is.na(p_all))) return(setNames(rep(NA_integer_, 6), names(p_all)))
+  setNames(as.integer(p_all < ALPHA), names(p_all))
+}
+
+simulate_mediation_between <- function(N) {
+  sim <- build_design_between(N)
+  contrasts(sim$domain) <- contr.sum(length(DOMAINS))
+  stim_ids <- sort(unique(sim$stimulus_id))
+  is_llm <- as.integer(sim$source != "ORIGINAL")
+
+  sc <- setNames(rnorm(length(stim_ids), 0, vc_comp$sd_stim),  stim_ids)
+  sd <- setNames(rnorm(length(stim_ids), 0, vc_def_y$sd_stim), stim_ids)
+
+  sim$composite_measure <- mu_comp + a_comp * is_llm + sc[sim$stimulus_id] +
+    rnorm(nrow(sim), 0, sqrt(vc_comp$sd_pid^2 + vc_comp$sd_resid^2))
+  sim$deference <- mu_def + c_prime * is_llm +
+    b_true * (sim$composite_measure - mu_comp) + sd[sim$stimulus_id] +
+    rnorm(nrow(sim), 0, sqrt(vc_def_y$sd_pid^2 + vc_def_y$sd_resid^2))
+
+  amods <- list(
+    composite_measure ~ source + domain + (source | stimulus_id),
+    composite_measure ~ source + domain + (source || stimulus_id),
+    composite_measure ~ source + domain + (1 | stimulus_id))
+  bmods <- list(
+    deference ~ composite_measure + source + domain + (source | stimulus_id),
+    deference ~ composite_measure + source + domain + (source || stimulus_id),
+    deference ~ composite_measure + source + domain + (1 | stimulus_id))
+  m_a <- fit_ladder(amods, sim); m_b <- fit_ladder(bmods, sim)
+  if (is.null(m_a) || is.null(m_b))
+    return(setNames(rep(NA_integer_, 3), STUDY2_LLMS))
+
+  b_est <- fixef(m_b)["composite_measure"]
+  b_se  <- sqrt(vcov(m_b)["composite_measure", "composite_measure"])
+  vapply(STUDY2_LLMS, function(llm) {
+    a_e <- extract_a_for_llm(m_a, llm)
+    if (is.na(a_e$est)) return(NA_integer_)
+    ci <- quantile(rnorm(N_MC_DRAWS, a_e$est, a_e$se) *
+                   rnorm(N_MC_DRAWS, b_est, b_se), c(.025, .975))
+    as.integer(ci[1] > 0 || ci[2] < 0)
+  }, integer(1))
+}
+```
+
+# 6. Within-subjects design
+
+Each participant rates 4 stimuli, one per source, all from one domain
+(the Study 1 design). Model: `outcome ~ source * domain + (1|participant) +
+(source|stimulus)`.
+
+```{r within-builder}
+# Four observations per participant, one per source; domain, explanation and
+# source assignment rotate so cells fill evenly.
+build_design_within <- function(N_pps) {
+  n_dom <- length(DOMAINS); n_src <- length(STUDY2_SOURCES_4)
+  n_stim <- STUDY2_STIM_PER_DOM
+  pp  <- rep(seq_len(N_pps), each = n_src)
+  obs <- rep(seq_len(n_src), times = N_pps)
+  dom_of    <- ((seq_len(N_pps) - 1L) %% n_dom) + 1L
+  offset_of <- ((seq_len(N_pps) - 1L) %/% n_dom) %% n_stim
+  ls_of     <- ((seq_len(N_pps) - 1L) %/% (n_dom * n_stim)) %% n_src
+  domain <- DOMAINS[dom_of[pp]]
+  stim   <- ((offset_of[pp] + obs - 1L) %% n_stim) + 1L
+  src    <- STUDY2_SOURCES_4[((ls_of[pp] + obs - 1L) %% n_src) + 1L]
+  tibble(participant_id = pp,
+         domain      = factor(domain, levels = DOMAINS),
+         stimulus_id = paste0(domain, "_", stim),
+         source      = factor(src, levels = STUDY2_SOURCES_4))
+}
+```
+
+```{r within-simulators}
+simulate_primary_within <- function(N_pps) {
+  sim <- build_design_within(N_pps)
+  contrasts(sim$domain) <- contr.sum(length(DOMAINS))
+  stim_ids <- sort(unique(sim$stimulus_id))
+  is_llm <- as.integer(sim$source != "ORIGINAL")
+
+  ppc <- setNames(rnorm(N_pps, 0, vc_comp$sd_pid),     seq_len(N_pps))
+  ppd <- setNames(rnorm(N_pps, 0, vc_def_main$sd_pid), seq_len(N_pps))
+  sc  <- setNames(rnorm(length(stim_ids), 0, vc_comp$sd_stim),     stim_ids)
+  sd  <- setNames(rnorm(length(stim_ids), 0, vc_def_main$sd_stim), stim_ids)
+
+  sim$composite_measure <- mu_comp + a_comp * is_llm +
+    ppc[as.character(sim$participant_id)] + sc[sim$stimulus_id] +
+    rnorm(nrow(sim), 0, vc_comp$sd_resid)
+  sim$deference <- mu_def + a_def_total * is_llm +
+    ppd[as.character(sim$participant_id)] + sd[sim$stimulus_id] +
+    rnorm(nrow(sim), 0, vc_def_main$sd_resid)
+
+  mods <- function(dv) list(
+    as.formula(paste(dv, "~ source * domain + (1|participant_id) + (source|stimulus_id)")),
+    as.formula(paste(dv, "~ source * domain + (1|participant_id) + (source||stimulus_id)")),
+    as.formula(paste(dv, "~ source * domain + (1|participant_id) + (1|stimulus_id)")))
+  p_comp <- extract_llm_pvals(fit_ladder(mods("composite_measure"), sim))
+  p_def  <- extract_llm_pvals(fit_ladder(mods("deference"),         sim))
+
+  p_all <- setNames(
+    c(unname(p_comp["CLAUDE"]), unname(p_comp["GPT"]), unname(p_comp["GEMINI"]),
+      unname(p_def["CLAUDE"]),  unname(p_def["GPT"]),  unname(p_def["GEMINI"])),
+    c("comp_Claude","comp_GPT","comp_Gemini","def_Claude","def_GPT","def_Gemini"))
+  if (any(is.na(p_all))) return(setNames(rep(NA_integer_, 6), names(p_all)))
+  setNames(as.integer(p_all < ALPHA), names(p_all))
+}
+
+simulate_mediation_within <- function(N_pps) {
+  sim <- build_design_within(N_pps)
+  contrasts(sim$domain) <- contr.sum(length(DOMAINS))
+  stim_ids <- sort(unique(sim$stimulus_id))
+  is_llm <- as.integer(sim$source != "ORIGINAL")
+
+  ppc <- setNames(rnorm(N_pps, 0, vc_comp$sd_pid),  seq_len(N_pps))
+  ppd <- setNames(rnorm(N_pps, 0, vc_def_y$sd_pid), seq_len(N_pps))
+  sc  <- setNames(rnorm(length(stim_ids), 0, vc_comp$sd_stim),  stim_ids)
+  sd  <- setNames(rnorm(length(stim_ids), 0, vc_def_y$sd_stim), stim_ids)
+
+  sim$composite_measure <- mu_comp + a_comp * is_llm +
+    ppc[as.character(sim$participant_id)] + sc[sim$stimulus_id] +
+    rnorm(nrow(sim), 0, vc_comp$sd_resid)
+  sim$deference <- mu_def + c_prime * is_llm +
+    b_true * (sim$composite_measure - mu_comp) +
+    ppd[as.character(sim$participant_id)] + sd[sim$stimulus_id] +
+    rnorm(nrow(sim), 0, vc_def_y$sd_resid)
+
+  amods <- list(
+    composite_measure ~ source + domain + (1|participant_id) + (source|stimulus_id),
+    composite_measure ~ source + domain + (1|participant_id) + (source||stimulus_id),
+    composite_measure ~ source + domain + (1|participant_id) + (1|stimulus_id))
+  bmods <- list(
+    deference ~ composite_measure + source + domain + (1|participant_id) + (source|stimulus_id),
+    deference ~ composite_measure + source + domain + (1|participant_id) + (source||stimulus_id),
+    deference ~ composite_measure + source + domain + (1|participant_id) + (1|stimulus_id))
+  m_a <- fit_ladder(amods, sim); m_b <- fit_ladder(bmods, sim)
+  if (is.null(m_a) || is.null(m_b))
+    return(setNames(rep(NA_integer_, 3), STUDY2_LLMS))
+
+  b_est <- fixef(m_b)["composite_measure"]
+  b_se  <- sqrt(vcov(m_b)["composite_measure", "composite_measure"])
+  vapply(STUDY2_LLMS, function(llm) {
+    a_e <- extract_a_for_llm(m_a, llm)
+    if (is.na(a_e$est)) return(NA_integer_)
+    ci <- quantile(rnorm(N_MC_DRAWS, a_e$est, a_e$se) *
+                   rnorm(N_MC_DRAWS, b_est, b_se), c(.025, .975))
+    as.integer(ci[1] > 0 || ci[2] < 0)
+  }, integer(1))
+}
+```
+
+# 7. Run the simulations
+
+```{r run-sims, cache = FALSE}
+# Run `sim_fn` N_SIMS times at each sample size in `grid`
+run_sweep <- function(sim_fn, grid, label, seed) {
+  set.seed(seed)
+  out <- list()
+  for (N in grid) {
+    t0 <- Sys.time()
+    res <- do.call(rbind, parallel::mclapply(
+      seq_len(N_SIMS), function(i) sim_fn(N), mc.cores = N_CORES))
+    out[[as.character(N)]] <- res
+    cat(sprintf("  %s N = %d: %.1f min\n", label, N,
+                as.numeric(Sys.time() - t0, units = "mins")))
+  }
+  out
+}
+
+if (RUN_SIMULATION) {
+  cat("Between-subjects primary:\n")
+  between_primary <- run_sweep(simulate_primary_between,  N_GRID_BETWEEN, "btw-prim", 1)
+  cat("Between-subjects mediation:\n")
+  between_med     <- run_sweep(simulate_mediation_between, N_GRID_BETWEEN, "btw-med",  2)
+  cat("Within-subjects primary:\n")
+  within_primary  <- run_sweep(simulate_primary_within,   N_GRID_WITHIN,  "wth-prim", 3)
+  cat("Within-subjects mediation:\n")
+  within_med      <- run_sweep(simulate_mediation_within, N_GRID_WITHIN,  "wth-med",  4)
+}
+```
+
+```{r aggregate}
+# Proportion of significant tests at each sample size
+aggregate_power <- function(results, design) {
+  map_dfr(names(results), function(N_lab) {
+    res <- results[[N_lab]]
+    pwr <- colMeans(res, na.rm = TRUE)
+    tibble(design = design, N = as.integer(N_lab),
+           contrast = names(pwr), power = pwr)
+  })
+}
+
+if (RUN_SIMULATION) {
+power_df <- bind_rows(
+  aggregate_power(between_primary, "Between-subjects") %>% mutate(kind = "primary"),
+  aggregate_power(between_med,     "Between-subjects") %>%
+    mutate(kind = "indirect", contrast = paste0(contrast, "_indirect")),
+  aggregate_power(within_primary,  "Within-subjects")  %>% mutate(kind = "primary"),
+  aggregate_power(within_med,      "Within-subjects")  %>%
+    mutate(kind = "indirect", contrast = paste0(contrast, "_indirect"))
+)
+write_csv(power_df, "study2_power_by_N.csv")
+} else {
+  power_df <- read_csv("study2_power_by_N.csv", show_col_types = FALSE)
+}
+```
+
+# 8. Results
+
+## 8.1 Power by N — between-subjects
+
+```{r table-between}
+power_df %>%
+  filter(design == "Between-subjects") %>%
+  select(N, contrast, power) %>%
+  pivot_wider(names_from = contrast, values_from = power) %>%
+  mutate(min_power = pmin(!!!syms(setdiff(names(.), "N")))) %>%
+  mutate(across(-N, ~ round(.x, 3))) %>%
+  kable(caption = "Between-subjects empirical power across all 9 primary tests.")
+```
+
+## 8.2 Power by N — within-subjects
+
+```{r table-within}
+power_df %>%
+  filter(design == "Within-subjects") %>%
+  select(N, contrast, power) %>%
+  pivot_wider(names_from = contrast, values_from = power) %>%
+  mutate(min_power = pmin(!!!syms(setdiff(names(.), "N")))) %>%
+  mutate(across(-N, ~ round(.x, 3))) %>%
+  kable(caption = "Within-subjects empirical power across all 9 primary tests. N = participants (each rates 4 stimuli).")
+```
+
+## 8.3 Design comparison — min power across all 9 tests
+
+```{r comparison-plot, fig.width=9, fig.height=5}
+min_power_df <- power_df %>%
+  group_by(design, N) %>%
+  summarise(min_power = min(power, na.rm = TRUE), .groups = "drop")
+
+p_compare <- ggplot(min_power_df, aes(x = N, y = min_power, color = design)) +
+  geom_hline(yintercept = 0.85, linetype = "dashed", color = "gray40") +
+  geom_hline(yintercept = 0.80, linetype = "dotted", color = "gray60") +
+  geom_line(linewidth = 1.1) +
+  geom_point(size = 3) +
+  scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.1)) +
+  scale_x_continuous(breaks = sort(unique(power_df$N))) +
+  labs(title = "Min power across all 9 primary tests, by design",
+       subtitle = "Each contrast tested at α = .05 (uncorrected). N = participants.",
+       x = "N (participants)", y = "Min power across 9 tests",
+       color = "Design") +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "bottom")
+print(p_compare)
+
+kable(min_power_df %>% mutate(min_power = round(min_power, 3)),
+      caption = "Smallest test's empirical power, per design × N.")
+```
+
+## 8.4 Per-contrast power curves
+
+```{r contrast-curves, fig.width=11, fig.height=6}
+p_curves <- power_df %>%
+  mutate(outcome = case_when(grepl("^comp_", contrast) ~ "Composite measure",
+                             grepl("^def_",  contrast) ~ "Deference",
+                             TRUE ~ "Indirect effect"),
+         llm = sub("_indirect$", "", sub("^(comp_|def_)", "", contrast))) %>%
+  ggplot(aes(x = N, y = power, color = llm, linetype = design)) +
+  geom_hline(yintercept = 0.85, linetype = "dashed", color = "gray40") +
+  geom_line(linewidth = 0.9) + geom_point(size = 1.6) +
+  facet_wrap(~ outcome) +
+  scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.2)) +
+  labs(title = "Per-contrast empirical power", x = "N (participants)",
+       y = "Power", color = "LLM", linetype = "Design") +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "bottom")
+print(p_curves)
+```
+
+# 9. Decision summary
+
+```{r decision}
+target <- 0.85
+for (dsn in c("Between-subjects", "Within-subjects")) {
+  ms <- min_power_df %>% filter(design == dsn) %>% arrange(N)
+  passing <- ms %>% filter(min_power >= target)
+  cat(sprintf("\n%s:\n", dsn))
+  if (nrow(passing) > 0) {
+    cat(sprintf("  ✓ Smallest N reaching ≥%.0f%% on all 9 tests: N = %d (min power %.3f)\n",
+                100 * target, min(passing$N),
+                passing$min_power[which.min(passing$N)]))
+  } else {
+    cat(sprintf("  ⚠ No N in the grid (max %d) reaches ≥%.0f%%. Best: %.3f at N = %d\n",
+                max(ms$N), 100 * target,
+                max(ms$min_power), ms$N[which.max(ms$min_power)]))
+  }
+}
+```

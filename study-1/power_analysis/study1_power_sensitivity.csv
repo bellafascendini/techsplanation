@@ -1,0 +1,16 @@
+scenario,construct,effect_size,n_participants,power,ci_lo,ci_hi
+100% of pilot,Deference,5.556,960,1.000,1.000,1.000
+100% of pilot,Fluency,6.019,960,1.000,1.000,1.000
+100% of pilot,Objectivity,4.949,960,1.000,1.000,1.000
+75% of pilot,Deference,4.167,960,0.990,0.984,0.996
+75% of pilot,Fluency,4.514,960,1.000,1.000,1.000
+75% of pilot,Objectivity,3.712,960,0.990,0.984,0.996
+50% of pilot,Deference,2.778,960,0.757,0.730,0.784
+50% of pilot,Fluency,3.009,960,0.886,0.866,0.906
+50% of pilot,Objectivity,2.475,960,0.803,0.778,0.828
+25% of pilot,Deference,1.389,960,0.176,0.152,0.200
+25% of pilot,Fluency,1.505,960,0.239,0.213,0.265
+25% of pilot,Objectivity,1.237,960,0.198,0.173,0.223
+SESOI (2 pts),Deference,2.000,960,0.396,0.366,0.426
+SESOI (2 pts),Fluency,2.000,960,0.494,0.463,0.525
+SESOI (2 pts),Objectivity,2.000,960,0.570,0.539,0.601

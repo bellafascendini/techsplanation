@@ -1,0 +1,507 @@
+---
+title: "Study 1 analysis"
+author: "Bella Fascendini"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+set.seed(42)
+```
+
+```{r packages}
+library(tidyverse)
+library(lme4)
+library(lmerTest)
+library(emmeans)
+library(psych)
+library(knitr)
+```
+
+## Overview
+
+Analyses of Study 1 (preregistration: AsPredicted #290214). The confirmatory
+tests are the LLM-rewrite vs. original contrasts on fluency, objectivity, and
+deference (§2) and the parallel mediation of deference by fluency and
+objectivity (§3). Following the preregistration, each mixed
+model started with random slopes of source for explanations and was simplified
+only if it was singular or did not converge; the models below are the final ones. Monte Carlo confidence
+intervals use 5,000 draws. Sections marked exploratory were not preregistered.
+The public data contain only participants retained after the preregistered
+exclusions.
+
+---
+
+## 1. Data
+
+```{r load-data}
+participants <- read_csv("../data/study1_data_participants_clean.csv")
+
+ratings <- read_csv("../data/study1_data_long_clean.csv") %>%
+  left_join(participants, by = "participant_id") %>%
+  mutate(source = factor(condition, c("ORIGINAL", "LLM_REWRITE", "HUMAN_REWRITE")),
+         domain = factor(domain, c("moral", "medical", "financial", "legal")))
+
+# Average the three items of each measure, then average the six evaluation
+# measures into the composite. One row per participant and explanation.
+data <- ratings %>%
+  group_by(participant_id, stimulus_id, source, domain, ai_use, hallucination, construct) %>%
+  summarise(score = mean(value), .groups = "drop") %>%
+  pivot_wider(names_from = construct, values_from = score) %>%
+  mutate(composite = (fluency + competence + truth + understanding + quality + objectivity) / 6)
+
+# Sum-to-zero coding, so that source effects are averaged across domains
+contrasts(data$domain) <- contr.sum(4)
+
+count(data, source)
+count(participants, domain)
+```
+
+### Participants and exclusions
+
+Exclusions are for all participants who completed the study; a participant can
+meet more than one exclusion criterion.
+
+```{r participants}
+summary(participants$age)
+sd(participants$age, na.rm = TRUE)
+count(participants, gender)
+
+exclusions <- read_csv("../data/study1_exclusion_counts.csv") %>% filter(study == "Study 1")
+kable(exclusions)
+
+# Do exclusion rates differ across domains?
+chisq.test(exclusions[, c("retained", "excluded")])
+```
+
+---
+
+## 2. Main effects of source
+
+### Models
+
+```{r main-effect-models}
+ctrl <- lmerControl(optimizer = "bobyqa")
+
+# Primary outcomes
+m_fluency <- lmer(fluency ~ source * domain + (1 | participant_id) + (source | stimulus_id),
+                  data = data, control = ctrl)
+m_objectivity <- lmer(objectivity ~ source * domain + (1 | participant_id) + (source | stimulus_id),
+                      data = data, control = ctrl)
+m_deference <- lmer(deference ~ source * domain + (1 | participant_id) + (source | stimulus_id),
+                    data = data, control = ctrl)
+
+# Secondary outcomes
+m_competence <- lmer(competence ~ source * domain + (1 | participant_id) + (source | stimulus_id),
+                     data = data, control = ctrl)
+m_truth <- lmer(truth ~ source * domain + (1 | participant_id) + (source | stimulus_id),
+                data = data, control = ctrl)
+m_understanding <- lmer(understanding ~ source * domain + (1 | participant_id) + (source | stimulus_id),
+                        data = data, control = ctrl)
+m_quality <- lmer(quality ~ source * domain + (1 | participant_id) + (source | stimulus_id),
+                  data = data, control = ctrl)
+m_composite <- lmer(composite ~ source * domain + (1 | participant_id) + (source | stimulus_id),
+                    data = data, control = ctrl)
+```
+
+### Comparisons between sources
+
+```{r main-effect-contrasts}
+comparisons <- list("LLM rewrite - original"      = c(-1, 1, 0),
+                    "human rewrite - original"    = c(-1, 0, 1),
+                    "LLM rewrite - human rewrite" = c(0, 1, -1))
+
+contrast(emmeans(m_fluency, ~ source), comparisons)
+contrast(emmeans(m_objectivity, ~ source), comparisons)
+contrast(emmeans(m_deference, ~ source), comparisons)
+
+contrast(emmeans(m_competence, ~ source), comparisons)
+contrast(emmeans(m_truth, ~ source), comparisons)
+contrast(emmeans(m_understanding, ~ source), comparisons)
+contrast(emmeans(m_quality, ~ source), comparisons)
+contrast(emmeans(m_composite, ~ source), comparisons)
+```
+
+### Does the rewrite effect on deference differ across domains?
+
+```{r deference-by-domain}
+# Source x domain interaction, with all three sources
+anova(m_deference)
+
+# Rewrites vs. originals within each domain, without and with Holm correction
+deference_by_domain <- emmeans(m_deference, ~ source | domain)
+contrast(deference_by_domain, "trt.vs.ctrl", adjust = "none")
+contrast(deference_by_domain, "trt.vs.ctrl", adjust = "holm")
+
+# Differences between domains in the LLM rewrite - original effect
+llm_effect <- list("LLM rewrite - original" = c(-1, 1, 0))
+deference_means <- emmeans(m_deference, ~ source * domain)
+contrast(deference_means, interaction = list(source = llm_effect, domain = "pairwise"),
+         adjust = "holm")
+
+# Joint test of those differences
+test(contrast(deference_means, interaction = list(source = llm_effect, domain = "consec")),
+     joint = TRUE)
+```
+
+---
+
+## 3. Mediation of deference by fluency and objectivity
+
+Originals and LLM rewrites only.
+
+```{r mediation-models}
+data_llm <- data %>%
+  filter(source != "HUMAN_REWRITE") %>%
+  mutate(source = factor(source, c("ORIGINAL", "LLM_REWRITE")))
+contrasts(data_llm$domain) <- contr.sum(4)
+
+# Path a: does LLM rewriting change the mediators?
+med_fluency <- lmer(fluency ~ source + domain + (1 | participant_id) + (source | stimulus_id),
+                    data = data_llm, control = ctrl)
+med_objectivity <- lmer(objectivity ~ source + domain + (1 | participant_id) + (source | stimulus_id),
+                        data = data_llm, control = ctrl)
+
+# Path b and the direct effect: do the mediators predict deference, and does rewriting
+# still have an effect? (Models with random slopes for source were singular.)
+med_deference <- lmer(deference ~ fluency + objectivity + source + domain +
+                        (1 | participant_id) + (1 | stimulus_id),
+                      data = data_llm, control = ctrl)
+
+# Total effect of rewriting on deference
+med_total <- lmer(deference ~ source + domain + (1 | participant_id) + (source | stimulus_id),
+                  data = data_llm, control = ctrl)
+```
+
+```{r mediation-results}
+# LLM rewrite - original in each model
+a1     <- summary(contrast(emmeans(med_fluency, ~ source), list(c(-1, 1))))
+a2     <- summary(contrast(emmeans(med_objectivity, ~ source), list(c(-1, 1))))
+direct <- summary(contrast(emmeans(med_deference, ~ source), list(c(-1, 1))))
+total  <- summary(contrast(emmeans(med_total, ~ source), list(c(-1, 1))))
+a1
+a2
+direct
+total
+
+# Fluency and objectivity to deference
+b <- fixef(med_deference)[c("fluency", "objectivity")]
+summary(med_deference)$coefficients
+
+# Indirect effects (a x b)
+a1$estimate * b["fluency"]
+a2$estimate * b["objectivity"]
+
+# 95% Monte Carlo intervals, from 5,000 draws of each path. The two b paths come from
+# the same model, so they are drawn together.
+b_covariance <- as.matrix(vcov(med_deference))[c("fluency", "objectivity"),
+                                               c("fluency", "objectivity")]
+b_draws  <- MASS::mvrnorm(5000, b, b_covariance)
+a1_draws <- rnorm(5000, a1$estimate, a1$SE)
+a2_draws <- rnorm(5000, a2$estimate, a2$SE)
+
+indirect_fluency     <- a1_draws * b_draws[, "fluency"]
+indirect_objectivity <- a2_draws * b_draws[, "objectivity"]
+quantile(indirect_fluency, c(.025, .975))
+quantile(indirect_objectivity, c(.025, .975))
+
+# Proportion of the total effect that is mediated by both
+total_draws <- rnorm(5000, total$estimate, total$SE)
+(a1$estimate * b["fluency"] + a2$estimate * b["objectivity"]) / total$estimate
+quantile((indirect_fluency + indirect_objectivity) / total_draws, c(.025, .975))
+```
+
+---
+
+## 4. Secondary and exploratory analyses
+
+### 4.1 Cronbach's alpha
+
+```{r cronbach}
+items <- ratings %>%
+  select(participant_id, stimulus_id, construct, item, value) %>%
+  pivot_wider(names_from = c(construct, item), values_from = value)
+
+psych::alpha(select(items, starts_with("fluency")))$total$raw_alpha
+psych::alpha(select(items, starts_with("objectivity")))$total$raw_alpha
+psych::alpha(select(items, starts_with("deference")))$total$raw_alpha
+psych::alpha(select(items, starts_with("competence")))$total$raw_alpha
+psych::alpha(select(items, starts_with("truth")))$total$raw_alpha
+psych::alpha(select(items, starts_with("understanding")))$total$raw_alpha
+psych::alpha(select(items, starts_with("quality")))$total$raw_alpha
+```
+
+### 4.2 AI use and hallucination beliefs as moderators
+
+```{r moderators}
+# AI use from 1 (never) to 5 (several times a day)
+data <- data %>%
+  mutate(ai_use = as.numeric(factor(ai_use, c("never", "monthly", "weekly", "daily",
+                                              "multiple_daily"))))
+
+m_ai_use <- lmer(deference ~ source * ai_use + (1 | participant_id) + (source | stimulus_id),
+                 data = data, control = ctrl)
+m_hallucination <- lmer(deference ~ source * hallucination + (1 | participant_id) +
+                          (source | stimulus_id),
+                        data = data, control = ctrl)
+summary(m_ai_use)$coefficients
+summary(m_hallucination)$coefficients
+```
+
+### 4.3 Mediation by domain
+
+```{r mediation-by-domain}
+# Path a in each domain
+dom_fluency <- lmer(fluency ~ source * domain + (1 | participant_id) + (source | stimulus_id),
+                    data = data_llm, control = ctrl)
+dom_objectivity <- lmer(objectivity ~ source * domain + (1 | participant_id) + (source | stimulus_id),
+                        data = data_llm, control = ctrl)
+
+# Path b in each domain. (Models with random slopes for source were singular.)
+dom_deference <- lmer(deference ~ fluency * domain + objectivity * domain + source * domain +
+                        (1 | participant_id) + (1 | stimulus_id),
+                      data = data_llm, control = ctrl)
+
+# Indirect effect through fluency in each domain
+a <- summary(contrast(emmeans(dom_fluency, ~ source | domain), list(c(-1, 1))))
+b <- summary(emtrends(dom_deference, ~ domain, var = "fluency"))
+for (i in 1:4) {
+  draws <- rnorm(5000, a$estimate[i], a$SE[i]) * rnorm(5000, b$fluency.trend[i], b$SE[i])
+  cat(levels(data_llm$domain)[i], a$estimate[i] * b$fluency.trend[i],
+      quantile(draws, c(.025, .975)), "\n")
+}
+
+# Indirect effect through objectivity in each domain
+a <- summary(contrast(emmeans(dom_objectivity, ~ source | domain), list(c(-1, 1))))
+b <- summary(emtrends(dom_deference, ~ domain, var = "objectivity"))
+for (i in 1:4) {
+  draws <- rnorm(5000, a$estimate[i], a$SE[i]) * rnorm(5000, b$objectivity.trend[i], b$SE[i])
+  cat(levels(data_llm$domain)[i], a$estimate[i] * b$objectivity.trend[i],
+      quantile(draws, c(.025, .975)), "\n")
+}
+```
+
+### 4.4 Mediation of deference by the composite (exploratory)
+
+```{r composite-mediation}
+# Path a: LLM rewriting to the composite
+med_composite <- lmer(composite ~ source + domain + (1 | participant_id) + (source | stimulus_id),
+                      data = data_llm, control = ctrl)
+
+# Path b and the direct effect. (Models with random slopes for source were singular.)
+med_deference_composite <- lmer(deference ~ composite + source + domain +
+                                  (1 | participant_id) + (1 | stimulus_id),
+                                data = data_llm, control = ctrl)
+
+a      <- summary(contrast(emmeans(med_composite, ~ source), list(c(-1, 1))))
+b      <- summary(med_deference_composite)$coefficients["composite", ]
+direct <- summary(contrast(emmeans(med_deference_composite, ~ source), list(c(-1, 1))))
+a
+b
+direct
+
+# Indirect effect with a 95% Monte Carlo interval
+a$estimate * b["Estimate"]
+draws <- rnorm(5000, a$estimate, a$SE) * rnorm(5000, b["Estimate"], b["Std. Error"])
+quantile(draws, c(.025, .975))
+
+# Proportion of the total effect that is mediated
+total_draws <- rnorm(5000, total$estimate, total$SE)
+a$estimate * b["Estimate"] / total$estimate
+quantile(draws / total_draws, c(.025, .975))
+
+# Save the estimates for the path diagram (Fig 2C)
+data.frame(a = a$estimate, a_p = a$p.value,
+       b = b["Estimate"], b_p = b["Pr(>|t|)"],
+       direct = direct$estimate, direct_p = direct$p.value,
+       indirect = a$estimate * b["Estimate"],
+       ci_low = quantile(draws, .025), ci_high = quantile(draws, .975)) %>%
+  write_csv("../data/study1_mediation_estimates.csv")
+```
+
+### 4.5 Automated text features (Table S7)
+
+```{r text-features}
+liwc <- read_csv("../text_features/study1_liwc.csv") %>%
+  mutate(version = recode(ColumnID, original_response = "original"))
+readability <- read_csv("../text_features/study1_readability.csv")
+bertscore   <- read_csv("../text_features/study1_bertscore.csv")
+
+features <- liwc %>%
+  left_join(readability, by = c("stimulus_id", "version")) %>%
+  left_join(bertscore, by = c("stimulus_id", "version")) %>%
+  select(stimulus_id, version, Analytic, Clout, Authentic, Tone, WPS, BigWords, certitude, Dic,
+         WC, perplexity, fk_ease, fk_grade, bertscore_F1)
+
+features_long <- features %>%
+  pivot_longer(Analytic:bertscore_F1, names_to = "feature", values_to = "value")
+
+# Mean and SD for each source
+features_long %>%
+  group_by(feature, version) %>%
+  summarise(mean = mean(value, na.rm = TRUE), sd = sd(value, na.rm = TRUE), .groups = "drop") %>%
+  pivot_wider(names_from = version, values_from = c(mean, sd)) %>%
+  kable(digits = 3)
+
+# LLM rewrites vs. originals, paired by explanation
+features_long %>%
+  filter(feature != "bertscore_F1") %>%
+  pivot_wider(names_from = version, values_from = value) %>%
+  group_by(feature) %>%
+  summarise(difference = mean(LLM_rewrite - original, na.rm = TRUE),
+            p = t.test(LLM_rewrite, original, paired = TRUE)$p.value) %>%
+  kable(digits = 3)
+```
+
+### 4.6 Text features and mean ratings (exploratory)
+
+```{r feature-correlations}
+# Mean ratings of each explanation, joined to its text features
+explanations <- data %>%
+  mutate(version = recode(source, ORIGINAL = "original", LLM_REWRITE = "LLM_rewrite",
+                          HUMAN_REWRITE = "human_rewrite")) %>%
+  group_by(stimulus_id, version) %>%
+  summarise(composite = mean(composite), deference = mean(deference), .groups = "drop") %>%
+  left_join(filter(features_long, feature != "bertscore_F1"), by = c("stimulus_id", "version"))
+
+# Across all explanations
+explanations %>%
+  group_by(feature) %>%
+  summarise(r_composite = cor.test(value, composite)$estimate,
+            p_composite = cor.test(value, composite)$p.value,
+            r_deference = cor.test(value, deference)$estimate,
+            p_deference = cor.test(value, deference)$p.value) %>%
+  kable(digits = 3)
+
+# Within each source
+explanations %>%
+  group_by(version, feature) %>%
+  summarise(r_composite = cor.test(value, composite)$estimate,
+            p_composite = cor.test(value, composite)$p.value,
+            r_deference = cor.test(value, deference)$estimate,
+            p_deference = cor.test(value, deference)$p.value, .groups = "drop") %>%
+  kable(digits = 3)
+```
+
+### 4.7 Factor structure of the six evaluation measures (exploratory)
+
+```{r factor-analysis}
+# Correlations among the measures, for originals and LLM rewrites
+data_llm %>%
+  select(fluency, competence, truth, understanding, quality, objectivity) %>%
+  cor() %>%
+  round(3)
+
+# Factor analysis with all three sources
+measures <- data %>%
+  select(fluency, competence, truth, understanding, quality, objectivity)
+
+# Eigenvalues, and the percentage of variance for each
+eigenvalues <- eigen(cor(measures))$values
+eigenvalues
+100 * eigenvalues / 6
+
+# One-factor solution; the mean communality is the variance it accounts for
+one_factor <- factanal(measures, factors = 1)
+one_factor$loadings
+mean(1 - one_factor$uniquenesses)
+
+# Parallel analysis
+set.seed(2026)
+fa.parallel(measures, fa = "fa", n.iter = 500, plot = FALSE)
+```
+
+---
+
+## 5. Study 0 rewriters (exploratory)
+
+Each Study 1 explanation was rewritten by one Study 0 participant.
+
+```{r study0-demographics}
+rewriters <- read_csv("../data/study0_rewriters.csv")
+summary(rewriters$age)
+sd(rewriters$age, na.rm = TRUE)
+count(rewriters, gender)
+count(rewriters, education)
+
+read_csv("../data/study1_exclusion_counts.csv") %>%
+  filter(study == "Study 0") %>%
+  select(domain, recruited, retained, excluded) %>%
+  kable()
+```
+
+### Does the rewriter's education moderate the effect of rewriting?
+
+Explanations whose rewriter did not report education are excluded.
+
+```{r rewriter-education}
+data_education <- data %>%
+  left_join(select(rewriters, stimulus_id, education), by = "stimulus_id") %>%
+  filter(!is.na(education)) %>%
+  mutate(bachelors = ifelse(education %in% c("college", "grad"), "yes", "no"),
+         graduate  = ifelse(education == "grad", "yes", "no"))
+contrasts(data_education$domain) <- contr.sum(4)
+
+data_education %>% distinct(stimulus_id, bachelors) %>% count(bachelors)
+
+m_bachelors <- lmer(composite ~ source * bachelors + domain + (1 | participant_id) +
+                      (source | stimulus_id),
+                    data = data_education, control = ctrl)
+m_graduate <- lmer(composite ~ source * graduate + domain + (1 | participant_id) +
+                     (source | stimulus_id),
+                   data = data_education, control = ctrl)
+
+# Comparisons between sources in each education group
+bachelors_means <- emmeans(m_bachelors, ~ source | bachelors, lmer.df = "satterthwaite")
+contrast(bachelors_means, comparisons)
+
+# Does the effect of human rewriting differ between education groups?
+human_effect <- list("human rewrite - original" = c(-1, 0, 1))
+bachelors_difference <- emmeans(m_bachelors, ~ source * bachelors, lmer.df = "satterthwaite") %>%
+  contrast(interaction = list(source = human_effect, bachelors = "revpairwise")) %>%
+  summary(infer = TRUE)
+bachelors_difference
+
+graduate_difference <- emmeans(m_graduate, ~ source * graduate, lmer.df = "satterthwaite") %>%
+  contrast(interaction = list(source = human_effect, graduate = "revpairwise")) %>%
+  summary(infer = TRUE)
+graduate_difference
+
+# Smallest difference detectable with 80% power
+(qt(.975, bachelors_difference$df) + qt(.80, bachelors_difference$df)) * bachelors_difference$SE
+```
+
+---
+
+## 6. Save the estimates for Fig 2A-B and fig. S1
+
+```{r figure-values}
+# Estimated means with 95% confidence intervals, overall and within each domain
+bind_rows(
+  as_tibble(emmeans(m_composite, ~ source)) %>% mutate(outcome = "composite", domain = "all"),
+  as_tibble(emmeans(m_deference, ~ source)) %>% mutate(outcome = "deference", domain = "all"),
+  as_tibble(emmeans(m_composite, ~ source | domain)) %>% mutate(outcome = "composite"),
+  as_tibble(emmeans(m_deference, ~ source | domain)) %>% mutate(outcome = "deference")
+) %>%
+  select(outcome, domain, source, mean = emmean, lower = lower.CL, upper = upper.CL) %>%
+  write_csv("../data/study1_figure_means.csv")
+
+# Each rewrite vs. the originals, with Holm-corrected p values
+bind_rows(
+  as_tibble(contrast(emmeans(m_composite, ~ source), "trt.vs.ctrl", adjust = "holm")) %>%
+    mutate(outcome = "composite", domain = "all"),
+  as_tibble(contrast(emmeans(m_deference, ~ source), "trt.vs.ctrl", adjust = "holm")) %>%
+    mutate(outcome = "deference", domain = "all"),
+  as_tibble(contrast(emmeans(m_composite, ~ source | domain), "trt.vs.ctrl", adjust = "holm")) %>%
+    mutate(outcome = "composite"),
+  as_tibble(contrast(emmeans(m_deference, ~ source | domain), "trt.vs.ctrl", adjust = "holm")) %>%
+    mutate(outcome = "deference")
+) %>%
+  mutate(source = str_remove(contrast, " - ORIGINAL")) %>%
+  select(outcome, domain, source, estimate, p_holm = p.value) %>%
+  write_csv("../data/study1_figure_comparisons.csv")
+```

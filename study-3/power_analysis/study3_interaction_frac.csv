@@ -1,0 +1,11 @@
+frac,outcome,power
+0.3,composite,0.990
+0.4,composite,0.965
+0.5,composite,0.882
+0.6,composite,0.722
+0.7,composite,0.489
+0.3,deference,0.998
+0.4,deference,0.986
+0.5,deference,0.929
+0.6,deference,0.781
+0.7,deference,0.533

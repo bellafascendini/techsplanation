@@ -1,0 +1,17 @@
+domain,source,recruited,retained,excluded,failed_attention,too_fast,zero_variance,attention_and_too_fast
+moral,ORIGINAL,84,72,12,12,0,0,0
+moral,CLAUDE,82,72,10,10,0,0,0
+moral,GPT,87,72,15,12,1,2,0
+moral,GEMINI,84,72,12,9,1,2,0
+medical,ORIGINAL,86,72,14,12,0,2,0
+medical,CLAUDE,80,72,8,6,2,1,1
+medical,GPT,79,72,7,5,0,2,0
+medical,GEMINI,81,72,9,7,1,1,0
+financial,ORIGINAL,80,72,8,8,0,0,0
+financial,CLAUDE,82,72,10,10,0,0,0
+financial,GPT,75,72,3,2,0,1,0
+financial,GEMINI,82,72,10,8,2,0,0
+legal,ORIGINAL,83,72,11,9,1,1,0
+legal,CLAUDE,78,72,6,4,2,0,0
+legal,GPT,82,72,10,8,1,1,0
+legal,GEMINI,81,72,9,9,0,0,0

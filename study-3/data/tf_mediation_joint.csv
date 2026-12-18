@@ -1,0 +1,7 @@
+outcome,texts,model,share
+composite,texts with all features,all 11 features,0.5713225240418571
+composite,texts with all features,BigWords alone,0.40997388493907805
+composite,all texts,BigWords alone,0.47066593459087036
+deference,texts with all features,all 11 features,0.6289811593257187
+deference,texts with all features,BigWords alone,0.4765577744112024
+deference,all texts,BigWords alone,0.5072259004567821

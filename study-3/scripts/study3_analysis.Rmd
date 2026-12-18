@@ -1,0 +1,1199 @@
+---
+title: "Study 3 and cross-study analyses"
+author: "Bella Fascendini"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+set.seed(2026)
+```
+
+```{r packages}
+library(tidyverse)
+library(lme4)
+library(lmerTest)
+library(emmeans)
+library(lavaan)
+library(psych)
+library(knitr)
+```
+
+Analyses of Study 3 (preregistration: AsPredicted #293987) and the analyses that
+pool Studies 1--3, in the order they appear in the paper. The composite is the mean
+of the six evaluation measures. The public files contain retained participants only.
+
+Following the preregistration, each mixed model for Study 3 started with random slopes
+of version for explanations and was simplified only if it was singular or did not
+converge; the models below are the final ones. Comments note where a model was
+simplified. Monte Carlo confidence intervals use 5,000 draws.
+
+# Study 3
+
+## Data
+
+```{r study3-data}
+participants3 <- read_csv("../data/study3_data_participants_clean.csv")
+
+ratings3 <- read_csv("../data/study3_data_long_clean.csv") %>%
+  left_join(participants3, by = "participant_id") %>%
+  mutate(version = factor(version, c("original", "rewrite")),
+         modality = factor(modality, c("verbal", "written")),
+         domain = factor(domain, c("financial", "legal", "medical", "science")))
+
+# Average the three items of each measure, then average the six evaluation
+# measures into the composite. One row per participant and explanation.
+data3 <- ratings3 %>%
+  group_by(participant_id, stimulus_id, version, modality, domain, ai_use, hallucination,
+           hire = consultant_value, ai_rating = ai_attribution_value, construct) %>%
+  summarise(score = mean(value), .groups = "drop") %>%
+  pivot_wider(names_from = construct, values_from = score) %>%
+  mutate(composite = (fluency + competence + truth + understanding + quality + objectivity) / 6)
+
+# Sum-to-zero coding, so that effects are averaged across modalities and domains
+contrasts(data3$modality) <- contr.sum(2)
+contrasts(data3$domain) <- contr.sum(4)
+```
+
+### Participants and exclusions
+
+Exclusions are for all participants who completed the study; a participant can meet
+more than one exclusion criterion.
+
+```{r study3-participants}
+summary(participants3$age)
+sd(participants3$age, na.rm = TRUE)
+count(participants3, gender)
+count(participants3, domain)
+
+exclusions3 <- read_csv("../data/study3_exclusion_counts.csv")
+kable(exclusions3)
+exclusions3 %>% summarise(across(recruited:attention_and_too_fast, sum)) %>% kable()
+
+# Do exclusion rates differ across domains?
+chisq.test(exclusions3[, c("retained", "excluded")])
+```
+
+### Did the rewrites preserve the meaning of the originals?
+
+```{r bertscore}
+bertscore3 <- read_csv("../text_features/study3_bertscore.csv")
+mean(bertscore3$bertscore_F1)
+bertscore3 %>%
+  group_by(explanation_type) %>%
+  summarise(mean = mean(bertscore_F1), sd = sd(bertscore_F1)) %>%
+  kable(digits = 3)
+t.test(bertscore_F1 ~ explanation_type, data = bertscore3)
+```
+
+## Effects of LLM rewriting
+
+```{r study3-models}
+ctrl <- lmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 2e5))
+emm_options(lmerTest.limit = 60000, pbkrtest.limit = 60000)
+
+m_composite <- lmer(composite ~ version * modality + domain + (1 | participant_id) +
+                      (version | stimulus_id),
+                    data = data3, control = ctrl)
+m_deference <- lmer(deference ~ version * modality + domain + (1 | participant_id) +
+                      (version | stimulus_id),
+                    data = data3, control = ctrl)
+m_hire <- lmer(hire ~ version * modality + domain + (1 | participant_id) +
+                 (version | stimulus_id),
+               data = data3, control = ctrl)
+```
+
+```{r study3-effects}
+# Rewrites vs. originals, averaged across modalities
+rewrite_effect <- list("rewrite - original" = c(-1, 1))
+effect_composite <- summary(contrast(emmeans(m_composite, ~ version), rewrite_effect), infer = TRUE)
+effect_deference <- summary(contrast(emmeans(m_deference, ~ version), rewrite_effect), infer = TRUE)
+effect_hire      <- summary(contrast(emmeans(m_hire, ~ version), rewrite_effect), infer = TRUE)
+effect_composite
+effect_deference
+effect_hire
+
+# Does the effect of rewriting differ between verbal and written explanations?
+anova(m_composite)
+anova(m_deference)
+anova(m_hire)
+
+# Rewrite effect for verbal minus written explanations
+verbal_minus_written <- list("verbal - written" = c(-1, 1, 1, -1))
+contrast(emmeans(m_composite, ~ version * modality), verbal_minus_written)
+contrast(emmeans(m_deference, ~ version * modality), verbal_minus_written)
+contrast(emmeans(m_hire, ~ version * modality), verbal_minus_written)
+```
+
+```{r study3-effects-by-modality}
+# Rewrites vs. originals within each modality
+modality_composite <- summary(contrast(emmeans(m_composite, ~ version | modality), rewrite_effect))
+modality_deference <- summary(contrast(emmeans(m_deference, ~ version | modality), rewrite_effect))
+modality_hire      <- summary(contrast(emmeans(m_hire, ~ version | modality), rewrite_effect))
+modality_composite
+modality_deference
+modality_hire
+
+# Holm correction across the four comparisons for the composite and deference
+# (order: composite verbal, composite written, deference verbal, deference written)
+p_holm_main <- p.adjust(c(modality_composite$p.value, modality_deference$p.value), "holm")
+p_holm_main
+
+# Holm correction across the two comparisons for willingness to hire
+p_holm_hire <- p.adjust(modality_hire$p.value, "holm")
+p_holm_hire
+```
+
+## Mediation by the composite
+
+Path a is the effect of rewriting on the composite, path b is the association between
+the composite and the outcome, and the direct effect is what remains of the rewrite
+effect once the composite is included.
+
+### Deference
+
+```{r study3-mediation-deference}
+med_deference <- lmer(deference ~ composite + version * modality + domain + (1 | participant_id) +
+                        (version | stimulus_id),
+                      data = data3, control = ctrl)
+
+a      <- effect_composite
+b      <- summary(med_deference)$coefficients["composite", ]
+direct <- summary(contrast(emmeans(med_deference, ~ version), rewrite_effect))
+b
+direct
+
+# Indirect effect with a 95% Monte Carlo interval, and the proportion mediated
+a$estimate * b["Estimate"]
+draws <- rnorm(5000, a$estimate, a$SE) * rnorm(5000, b["Estimate"], b["Std. Error"])
+quantile(draws, c(.025, .975))
+a$estimate * b["Estimate"] / effect_deference$estimate
+
+# Save the estimates for the path diagram (Fig 3D)
+data.frame(a = a$estimate, a_p = a$p.value, b = b["Estimate"], b_p = b["Pr(>|t|)"],
+           direct = direct$estimate, direct_p = direct$p.value,
+           indirect = a$estimate * b["Estimate"],
+           ci_low = quantile(draws, .025), ci_high = quantile(draws, .975)) %>%
+  write_csv("../data/study3_mediation_estimates.csv")
+```
+
+### Willingness to hire
+
+```{r study3-mediation-hire}
+# (The model with random slopes for version was singular.)
+med_hire <- lmer(hire ~ composite + version * modality + domain + (1 | participant_id) +
+                   (1 | stimulus_id),
+                 data = data3, control = ctrl)
+
+b      <- summary(med_hire)$coefficients["composite", ]
+direct <- summary(contrast(emmeans(med_hire, ~ version), rewrite_effect))
+b
+direct
+
+a$estimate * b["Estimate"]
+draws <- rnorm(5000, a$estimate, a$SE) * rnorm(5000, b["Estimate"], b["Std. Error"])
+quantile(draws, c(.025, .975))
+a$estimate * b["Estimate"] / effect_hire$estimate
+```
+
+# Studies 1--3 combined
+
+## Data
+
+```{r pooled-data}
+participants1 <- read_csv("../../study-1/data/study1_data_participants_clean.csv")
+participants2 <- read_csv("../../study-2/data/study2_data_participants_clean.csv")
+
+ratings1 <- read_csv("../../study-1/data/study1_data_long_clean.csv") %>%
+  left_join(participants1, by = "participant_id") %>%
+  mutate(study = "Study 1",
+         version = recode(condition, ORIGINAL = "original", LLM_REWRITE = "rewrite",
+                          HUMAN_REWRITE = "human rewrite"))
+ratings2 <- read_csv("../../study-2/data/study2_data_long_clean.csv") %>%
+  left_join(participants2, by = "participant_id") %>%
+  mutate(study = "Study 2",
+         version = ifelse(condition == "ORIGINAL", "original", "rewrite"))
+
+# Participant and explanation IDs restart in each study, so the study is added to them
+ratings_all <- bind_rows(ratings1, ratings2, mutate(ratings3, study = "Study 3")) %>%
+  mutate(participant_id = paste(study, participant_id),
+         stimulus_id = paste(study, stimulus_id))
+
+# One row per participant and explanation
+all_versions <- ratings_all %>%
+  group_by(study, participant_id, stimulus_id, version, modality, domain, ai_use, hallucination,
+           hire = consultant_value, construct) %>%
+  summarise(score = mean(value), .groups = "drop") %>%
+  pivot_wider(names_from = construct, values_from = score) %>%
+  mutate(composite = (fluency + competence + truth + understanding + quality + objectivity) / 6)
+
+# Originals and LLM rewrites (the human rewrites from Study 1 are left out)
+pooled <- all_versions %>%
+  filter(version != "human rewrite") %>%
+  mutate(version = factor(version, c("original", "rewrite")),
+         study = factor(study),
+         # AI use from 1 (never) to 5 (several times a day)
+         ai_use = as.numeric(factor(ai_use, c("never", "monthly", "weekly", "daily",
+                                              "multiple_daily"))),
+         # per 10 points
+         hallucination10 = hallucination / 10)
+contrasts(pooled$study) <- contr.sum(3)
+count(pooled, study, version)
+
+pooled1 <- filter(pooled, study == "Study 1")
+pooled2 <- filter(pooled, study == "Study 2")
+pooled3 <- filter(pooled, study == "Study 3")
+```
+
+## Rewrite effects in each study (fig. S4)
+
+The three LLMs in Study 2 are combined. The models for Study 2 have no random effects
+for participants, because each participant rated one explanation.
+
+```{r effects-by-study}
+s1_composite <- lmer(composite ~ version * domain + (1 | participant_id) + (version | stimulus_id),
+                     data = pooled1, control = ctrl)
+s1_deference <- lmer(deference ~ version * domain + (1 | participant_id) + (version | stimulus_id),
+                     data = pooled1, control = ctrl)
+
+# (For the composite and willingness to hire, models with random slopes were singular.)
+s2_composite <- lmer(composite ~ version * domain + (1 | stimulus_id), data = pooled2, control = ctrl)
+s2_deference <- lmer(deference ~ version * domain + (version | stimulus_id),
+                     data = pooled2, control = ctrl)
+s2_hire <- lmer(hire ~ version * domain + (1 | stimulus_id), data = pooled2, control = ctrl)
+
+effects_by_study <- bind_rows(
+  "Study 1, composite" = summary(contrast(emmeans(s1_composite, ~ version), rewrite_effect), infer = TRUE),
+  "Study 1, deference" = summary(contrast(emmeans(s1_deference, ~ version), rewrite_effect), infer = TRUE),
+  "Study 2, composite" = summary(contrast(emmeans(s2_composite, ~ version), rewrite_effect), infer = TRUE),
+  "Study 2, deference" = summary(contrast(emmeans(s2_deference, ~ version), rewrite_effect), infer = TRUE),
+  "Study 2, hire"      = summary(contrast(emmeans(s2_hire, ~ version), rewrite_effect), infer = TRUE),
+  "Study 3, composite" = effect_composite,
+  "Study 3, deference" = effect_deference,
+  "Study 3, hire"      = effect_hire,
+  .id = "model") %>%
+  separate(model, c("study", "outcome"), sep = ", ") %>%
+  select(study, outcome, estimate, lower = lower.CL, upper = upper.CL)
+kable(effects_by_study, digits = 2)
+write_csv(effects_by_study, "../data/figure_s4_rewrite_effects.csv")
+```
+
+## Mediation of deference by the composite
+
+```{r pooled-mediation}
+pooled_a <- lmer(composite ~ version + study + (1 | participant_id) + (version | stimulus_id),
+                 data = pooled, control = ctrl)
+# (The model with random slopes for version was singular.)
+pooled_b <- lmer(deference ~ composite + version + study + (1 | participant_id) + (1 | stimulus_id),
+                 data = pooled, control = ctrl)
+pooled_total <- lmer(deference ~ version + study + (1 | participant_id) + (version | stimulus_id),
+                     data = pooled, control = ctrl)
+
+a      <- summary(contrast(emmeans(pooled_a, ~ version), rewrite_effect))
+b      <- summary(pooled_b)$coefficients["composite", ]
+direct <- summary(contrast(emmeans(pooled_b, ~ version), rewrite_effect))
+total  <- summary(contrast(emmeans(pooled_total, ~ version), rewrite_effect))
+a
+b
+direct
+total
+
+# Indirect effect with a 95% Monte Carlo interval
+a$estimate * b["Estimate"]
+draws <- rnorm(5000, a$estimate, a$SE) * rnorm(5000, b["Estimate"], b["Std. Error"])
+quantile(draws, c(.025, .975))
+```
+
+## Are the composite and deference distinct?
+
+```{r pooled-correlation}
+cor(pooled$composite, pooled$deference)
+```
+
+```{r pooled-cfa}
+# One row per participant and explanation, one column per item
+items <- ratings_all %>%
+  filter(version != "human rewrite") %>%
+  select(participant_id, stimulus_id, construct, item, value) %>%
+  pivot_wider(names_from = c(construct, item), values_from = value)
+
+measurement_model <- "
+  fluency       =~ fluency_1 + fluency_2 + fluency_3
+  competence    =~ competence_1 + competence_2 + competence_3
+  truth         =~ truth_1 + truth_2 + truth_3
+  understanding =~ understanding_1 + understanding_2 + understanding_3
+  quality       =~ quality_1 + quality_2 + quality_3
+  objectivity   =~ objectivity_1 + objectivity_2 + objectivity_3
+  deference     =~ deference_1 + deference_2 + deference_3
+  evaluation    =~ fluency + competence + truth + understanding + quality + objectivity
+"
+
+# Correlation between evaluation and deference estimated, or fixed at 1
+cfa_two_factors <- cfa(paste(measurement_model, "evaluation ~~ deference"), data = items,
+                       estimator = "MLR", cluster = "participant_id", std.lv = TRUE)
+cfa_one_factor <- cfa(paste(measurement_model, "evaluation ~~ 1 * deference"), data = items,
+                      estimator = "MLR", cluster = "participant_id", std.lv = TRUE)
+
+# Which model fits better?
+lavTestLRT(cfa_one_factor, cfa_two_factors)
+fitMeasures(cfa_two_factors, c("cfi.robust", "tli.robust", "rmsea.robust", "srmr"))
+fitMeasures(cfa_one_factor, c("cfi.robust", "tli.robust", "rmsea.robust", "srmr"))
+
+# Estimated correlation between evaluation and deference
+standardizedSolution(cfa_two_factors) %>% filter(lhs == "evaluation" | rhs == "evaluation", op == "~~")
+```
+
+## Which of the six measures mediate the effect on deference?
+
+### Each measure on its own
+
+```{r single-mediators}
+a_paths <- data.frame()
+for (measure in c("fluency", "competence", "truth", "understanding", "quality", "objectivity")) {
+  pooled$mediator <- pooled[[measure]]
+
+  a_model <- lmer(mediator ~ version + study + (1 | participant_id) + (1 | stimulus_id),
+                  data = pooled, control = ctrl)
+  b_model <- lmer(deference ~ mediator + version + study + (1 | participant_id) + (1 | stimulus_id),
+                  data = pooled, control = ctrl)
+
+  a      <- summary(contrast(emmeans(a_model, ~ version), rewrite_effect))
+  b      <- summary(b_model)$coefficients["mediator", ]
+  direct <- summary(contrast(emmeans(b_model, ~ version), rewrite_effect))
+  draws  <- rnorm(5000, a$estimate, a$SE) * rnorm(5000, b["Estimate"], b["Std. Error"])
+
+  a_paths <- rbind(a_paths, data.frame(
+    measure, a = a$estimate, a_se = a$SE, b = b["Estimate"],
+    indirect = a$estimate * b["Estimate"],
+    ci_low = quantile(draws, .025), ci_high = quantile(draws, .975),
+    direct = direct$estimate, direct_p = direct$p.value, row.names = NULL))
+}
+kable(a_paths, digits = 3)
+```
+
+### All six together (Table S6)
+
+```{r parallel-mediators}
+parallel_model <- lmer(deference ~ fluency + competence + truth + understanding + quality +
+                         objectivity + version + study + (1 | participant_id) + (1 | stimulus_id),
+                       data = pooled, control = ctrl)
+b <- fixef(parallel_model)[a_paths$measure]
+b_covariance <- as.matrix(vcov(parallel_model))[a_paths$measure, a_paths$measure]
+
+# The b paths come from one model, so they are drawn together
+b_draws <- MASS::mvrnorm(5000, b, b_covariance)
+for (i in 1:6) {
+  draws <- rnorm(5000, a_paths$a[i], a_paths$a_se[i]) * b_draws[, i]
+  cat(a_paths$measure[i], a_paths$a[i] * b[i], quantile(draws, c(.025, .975)), "\n")
+}
+```
+
+## Serial mediation through fluency and truth (fig. S6, exploratory)
+
+LLM rewriting → fluency → truth → deference. All models have random intercepts for
+participants and explanations.
+
+```{r serial-mediation}
+# These random numbers are not used. Drawing them keeps the intervals below the same
+# as the ones reported in the paper.
+set.seed(1)
+for (i in 1:200) sample(962)
+
+# 1. Rewriting to fluency; 2. rewriting and fluency to truth; 3. all three to deference
+serial_fluency <- lmer(fluency ~ version + study + (1 | participant_id) + (1 | stimulus_id),
+                       data = pooled, control = ctrl)
+serial_truth <- lmer(truth ~ fluency + version + study + (1 | participant_id) + (1 | stimulus_id),
+                     data = pooled, control = ctrl)
+serial_deference <- lmer(deference ~ fluency + truth + version + study +
+                           (1 | participant_id) + (1 | stimulus_id),
+                         data = pooled, control = ctrl)
+serial_total <- lmer(deference ~ version + study + (1 | participant_id) + (1 | stimulus_id),
+                     data = pooled, control = ctrl)
+
+summary(serial_fluency)$coefficients
+summary(serial_truth)$coefficients
+summary(serial_deference)$coefficients
+summary(serial_total)$coefficients
+
+# Paths, named as in fig. S6
+a1      <- fixef(serial_fluency)["versionrewrite"]
+a2      <- fixef(serial_truth)["versionrewrite"]
+d21     <- fixef(serial_truth)["fluency"]
+b1      <- fixef(serial_deference)["fluency"]
+b2      <- fixef(serial_deference)["truth"]
+total   <- fixef(serial_total)["versionrewrite"]
+
+# Draws of each path; paths from the same model are drawn together
+a1_draws <- rnorm(5000, a1, sqrt(vcov(serial_fluency)["versionrewrite", "versionrewrite"]))
+truth_paths <- c("fluency", "versionrewrite")
+truth_draws <- MASS::mvrnorm(5000, fixef(serial_truth)[truth_paths],
+                             as.matrix(vcov(serial_truth))[truth_paths, truth_paths])
+deference_paths <- c("fluency", "truth", "versionrewrite")
+deference_draws <- MASS::mvrnorm(5000, fixef(serial_deference)[deference_paths],
+                                 as.matrix(vcov(serial_deference))[deference_paths, deference_paths])
+
+through_fluency <- a1_draws * deference_draws[, "fluency"]
+through_truth   <- truth_draws[, "versionrewrite"] * deference_draws[, "truth"]
+through_both    <- a1_draws * truth_draws[, "fluency"] * deference_draws[, "truth"]
+
+# Indirect effect, 95% interval, and share of the total effect
+# Through fluency alone
+a1 * b1
+quantile(through_fluency, c(.025, .975))
+a1 * b1 / total
+
+# Through truth alone
+a2 * b2
+quantile(through_truth, c(.025, .975))
+a2 * b2 / total
+
+# Through fluency and then truth
+a1 * d21 * b2
+quantile(through_both, c(.025, .975))
+a1 * d21 * b2 / total
+
+# All three combined
+a1 * b1 + a2 * b2 + a1 * d21 * b2
+quantile(through_fluency + through_truth + through_both, c(.025, .975))
+(a1 * b1 + a2 * b2 + a1 * d21 * b2) / total
+```
+
+```{r serial-save}
+# Save the paths for fig. S6
+data.frame(
+  path = c("a1", "a2", "d21", "b1", "b2", "direct"),
+  estimate = c(a1, a2, d21, b1, b2, fixef(serial_deference)["versionrewrite"]),
+  p = c(summary(serial_fluency)$coefficients["versionrewrite", "Pr(>|t|)"],
+        summary(serial_truth)$coefficients["versionrewrite", "Pr(>|t|)"],
+        summary(serial_truth)$coefficients["fluency", "Pr(>|t|)"],
+        summary(serial_deference)$coefficients["fluency", "Pr(>|t|)"],
+        summary(serial_deference)$coefficients["truth", "Pr(>|t|)"],
+        summary(serial_deference)$coefficients["versionrewrite", "Pr(>|t|)"])) %>%
+  write_csv("../data/serial_mediation_pooled.csv")
+```
+
+### Truth alone, and variance explained
+
+```{r serial-comparison}
+only_truth <- lmer(deference ~ truth + version + study + (1 | participant_id) + (1 | stimulus_id),
+                   data = pooled, control = ctrl)
+only_fluency <- lmer(deference ~ fluency + version + study + (1 | participant_id) + (1 | stimulus_id),
+                     data = pooled, control = ctrl)
+
+# Remaining rewrite effect, and how much the mediators reduce the total effect
+fixef(only_truth)["versionrewrite"]
+1 - fixef(only_truth)["versionrewrite"] / total
+fixef(only_fluency)["versionrewrite"]
+1 - fixef(only_fluency)["versionrewrite"] / total
+1 - fixef(serial_deference)["versionrewrite"] / total
+
+# Marginal R-squared: variance explained by the fixed effects, as a share of the total
+var(predict(only_truth, re.form = NA)) /
+  (var(predict(only_truth, re.form = NA)) + sum(as.data.frame(VarCorr(only_truth))$vcov))
+var(predict(only_fluency, re.form = NA)) /
+  (var(predict(only_fluency, re.form = NA)) + sum(as.data.frame(VarCorr(only_fluency))$vcov))
+var(predict(serial_deference, re.form = NA)) /
+  (var(predict(serial_deference, re.form = NA)) + sum(as.data.frame(VarCorr(serial_deference))$vcov))
+```
+
+### The mediators in the opposite order
+
+LLM rewriting → truth → fluency → deference. The model of deference is the same as above.
+
+```{r serial-reversed}
+reversed_truth <- lmer(truth ~ version + study + (1 | participant_id) + (1 | stimulus_id),
+                       data = pooled, control = ctrl)
+reversed_fluency <- lmer(fluency ~ truth + version + study + (1 | participant_id) + (1 | stimulus_id),
+                         data = pooled, control = ctrl)
+
+rewrite_truth   <- fixef(reversed_truth)["versionrewrite"]
+rewrite_fluency <- fixef(reversed_fluency)["versionrewrite"]
+truth_fluency   <- fixef(reversed_fluency)["truth"]
+
+truth_draws <- rnorm(5000, rewrite_truth,
+                     sqrt(vcov(reversed_truth)["versionrewrite", "versionrewrite"]))
+fluency_paths <- c("truth", "versionrewrite")
+fluency_draws <- MASS::mvrnorm(5000, fixef(reversed_fluency)[fluency_paths],
+                               as.matrix(vcov(reversed_fluency))[fluency_paths, fluency_paths])
+deference_paths <- c("truth", "fluency", "versionrewrite")
+deference_draws <- MASS::mvrnorm(5000, fixef(serial_deference)[deference_paths],
+                                 as.matrix(vcov(serial_deference))[deference_paths, deference_paths])
+
+# Through truth alone
+rewrite_truth * b2
+quantile(truth_draws * deference_draws[, "truth"], c(.025, .975))
+rewrite_truth * b2 / total
+
+# Through fluency alone
+rewrite_fluency * b1
+quantile(fluency_draws[, "versionrewrite"] * deference_draws[, "fluency"], c(.025, .975))
+rewrite_fluency * b1 / total
+
+# Through truth and then fluency
+rewrite_truth * truth_fluency * b1
+quantile(truth_draws * fluency_draws[, "truth"] * deference_draws[, "fluency"], c(.025, .975))
+rewrite_truth * truth_fluency * b1 / total
+
+# All three combined
+rewrite_truth * b2 + rewrite_fluency * b1 + rewrite_truth * truth_fluency * b1
+```
+
+### In each study
+
+These models control for domain and, in Study 3, for modality.
+
+```{r serial-study1}
+# Study 1
+fluency_model <- lmer(fluency ~ version + domain + (1 | participant_id) + (1 | stimulus_id),
+                      data = pooled1, control = ctrl)
+truth_model <- lmer(truth ~ fluency + version + domain + (1 | participant_id) + (1 | stimulus_id),
+                    data = pooled1, control = ctrl)
+deference_model <- lmer(deference ~ fluency + truth + version + domain + (1 | participant_id) + 
+                          (1 | stimulus_id), data = pooled1, control = ctrl)
+total_model <- lmer(deference ~ version + domain + (1 | participant_id) + (1 | stimulus_id),
+                    data = pooled1, control = ctrl)
+
+fluency_draws <- rnorm(5000, fixef(fluency_model)["versionrewrite"],
+                       sqrt(vcov(fluency_model)["versionrewrite", "versionrewrite"]))
+truth_paths <- c("fluency", "versionrewrite")
+truth_draws <- MASS::mvrnorm(5000, fixef(truth_model)[truth_paths],
+                             as.matrix(vcov(truth_model))[truth_paths, truth_paths])
+deference_paths <- c("fluency", "truth", "versionrewrite")
+deference_draws <- MASS::mvrnorm(5000, fixef(deference_model)[deference_paths],
+                                 as.matrix(vcov(deference_model))[deference_paths, deference_paths])
+
+# Through fluency and then truth: estimate, 95% interval, and share of the total effect
+serial <- fixef(fluency_model)["versionrewrite"] * fixef(truth_model)["fluency"] *
+  fixef(deference_model)["truth"]
+serial
+quantile(fluency_draws * truth_draws[, "fluency"] * deference_draws[, "truth"], c(.025, .975))
+serial / fixef(total_model)["versionrewrite"]
+```
+
+```{r serial-study2}
+# Study 2 (no random effects for participants, because each rated one explanation)
+fluency_model <- lmer(fluency ~ version + domain + (1 | stimulus_id),
+                      data = pooled2, control = ctrl)
+truth_model <- lmer(truth ~ fluency + version + domain + (1 | stimulus_id),
+                    data = pooled2, control = ctrl)
+deference_model <- lmer(deference ~ fluency + truth + version + domain + 
+                          (1 | stimulus_id), data = pooled2, control = ctrl)
+total_model <- lmer(deference ~ version + domain + (1 | stimulus_id),
+                    data = pooled2, control = ctrl)
+
+fluency_draws <- rnorm(5000, fixef(fluency_model)["versionrewrite"],
+                       sqrt(vcov(fluency_model)["versionrewrite", "versionrewrite"]))
+truth_paths <- c("fluency", "versionrewrite")
+truth_draws <- MASS::mvrnorm(5000, fixef(truth_model)[truth_paths],
+                             as.matrix(vcov(truth_model))[truth_paths, truth_paths])
+deference_paths <- c("fluency", "truth", "versionrewrite")
+deference_draws <- MASS::mvrnorm(5000, fixef(deference_model)[deference_paths],
+                                 as.matrix(vcov(deference_model))[deference_paths, deference_paths])
+
+# Through fluency and then truth: estimate, 95% interval, and share of the total effect
+serial <- fixef(fluency_model)["versionrewrite"] * fixef(truth_model)["fluency"] *
+  fixef(deference_model)["truth"]
+serial
+quantile(fluency_draws * truth_draws[, "fluency"] * deference_draws[, "truth"], c(.025, .975))
+serial / fixef(total_model)["versionrewrite"]
+```
+
+```{r serial-study3}
+# Study 3
+fluency_model <- lmer(fluency ~ version + modality + domain + (1 | participant_id) + (1 | stimulus_id),
+                      data = pooled3, control = ctrl)
+truth_model <- lmer(truth ~ fluency + version + modality + domain + (1 | participant_id) + (1 | stimulus_id),
+                    data = pooled3, control = ctrl)
+deference_model <- lmer(deference ~ fluency + truth + version + modality + domain + (1 | participant_id) + 
+                          (1 | stimulus_id), data = pooled3, control = ctrl)
+total_model <- lmer(deference ~ version + modality + domain + (1 | participant_id) + (1 | stimulus_id),
+                    data = pooled3, control = ctrl)
+
+fluency_draws <- rnorm(5000, fixef(fluency_model)["versionrewrite"],
+                       sqrt(vcov(fluency_model)["versionrewrite", "versionrewrite"]))
+truth_paths <- c("fluency", "versionrewrite")
+truth_draws <- MASS::mvrnorm(5000, fixef(truth_model)[truth_paths],
+                             as.matrix(vcov(truth_model))[truth_paths, truth_paths])
+deference_paths <- c("fluency", "truth", "versionrewrite")
+deference_draws <- MASS::mvrnorm(5000, fixef(deference_model)[deference_paths],
+                                 as.matrix(vcov(deference_model))[deference_paths, deference_paths])
+
+# Through fluency and then truth: estimate, 95% interval, and share of the total effect
+serial <- fixef(fluency_model)["versionrewrite"] * fixef(truth_model)["fluency"] *
+  fixef(deference_model)["truth"]
+serial
+quantile(fluency_draws * truth_draws[, "fluency"] * deference_draws[, "truth"], c(.025, .975))
+serial / fixef(total_model)["versionrewrite"]
+```
+
+### Fluency through each of the other five measures
+
+All six measures are in the model of deference.
+
+```{r serial-six}
+fluency_model <- serial_fluency
+deference_model <- parallel_model
+
+fluency_draws <- rnorm(5000, fixef(fluency_model)["versionrewrite"],
+                       sqrt(vcov(fluency_model)["versionrewrite", "versionrewrite"]))
+deference_paths <- c("fluency", "competence", "truth", "understanding", "quality", "objectivity",
+                     "versionrewrite")
+deference_draws <- MASS::mvrnorm(5000, fixef(deference_model)[deference_paths],
+                                 as.matrix(vcov(deference_model))[deference_paths, deference_paths])
+
+for (measure in c("competence", "truth", "understanding", "quality", "objectivity")) {
+  pooled$mediator <- pooled[[measure]]
+  mediator_model <- lmer(mediator ~ fluency + version + study + (1 | participant_id) + (1 | stimulus_id),
+                         data = pooled, control = ctrl)
+  mediator_paths <- c("fluency", "versionrewrite")
+  mediator_draws <- MASS::mvrnorm(5000, fixef(mediator_model)[mediator_paths],
+                                  as.matrix(vcov(mediator_model))[mediator_paths, mediator_paths])
+  draws <- fluency_draws * mediator_draws[, "fluency"] * deference_draws[, measure]
+  estimate <- fixef(fluency_model)["versionrewrite"] * fixef(mediator_model)["fluency"] *
+    fixef(deference_model)[measure]
+  cat(measure, estimate, quantile(draws, c(.025, .975)), "\n")
+}
+```
+
+## AI use and beliefs about hallucination
+
+### In each study
+
+AI use is coded from 1 (never) to 5 (several times a day).
+
+```{r moderators-by-study}
+data3 <- data3 %>%
+  mutate(ai_use = as.numeric(factor(ai_use, c("never", "monthly", "weekly", "daily",
+                                              "multiple_daily"))))
+
+# Study 3
+ai_deference <- lmer(deference ~ version * ai_use + modality + domain + (1 | participant_id) +
+                       (version | stimulus_id), data = data3, control = ctrl)
+hallucination_deference <- lmer(deference ~ version * hallucination + modality + domain +
+                                  (1 | participant_id) + (version | stimulus_id),
+                                data = data3, control = ctrl)
+ai_composite <- lmer(composite ~ version * ai_use + modality + domain + (1 | participant_id) +
+                       (version | stimulus_id), data = data3, control = ctrl)
+hallucination_composite <- lmer(composite ~ version * hallucination + modality + domain +
+                                  (1 | participant_id) + (version | stimulus_id),
+                                data = data3, control = ctrl)
+p_values <- c(
+  ai_deference            = anova(ai_deference)["version:ai_use", "Pr(>F)"],
+  hallucination_deference = anova(hallucination_deference)["version:hallucination", "Pr(>F)"],
+  ai_composite            = anova(ai_composite)["version:ai_use", "Pr(>F)"],
+  hallucination_composite = anova(hallucination_composite)["version:hallucination", "Pr(>F)"])
+p_values
+p.adjust(p_values, "holm")
+
+# Studies 1 and 2 (deference)
+s1_ai <- lmer(deference ~ version * ai_use + domain + (1 | participant_id) + (version | stimulus_id),
+              data = pooled1, control = ctrl)
+s1_hallucination <- lmer(deference ~ version * hallucination + domain + (1 | participant_id) +
+                           (version | stimulus_id), data = pooled1, control = ctrl)
+s2_ai <- lmer(deference ~ version * ai_use + domain + (version | stimulus_id),
+              data = pooled2, control = ctrl)
+s2_hallucination <- lmer(deference ~ version * hallucination + domain + (version | stimulus_id),
+                         data = pooled2, control = ctrl)
+anova(s1_ai)["version:ai_use", "Pr(>F)"]
+anova(s1_hallucination)["version:hallucination", "Pr(>F)"]
+anova(s2_ai)["version:ai_use", "Pr(>F)"]
+anova(s2_hallucination)["version:hallucination", "Pr(>F)"]
+```
+
+### Across the three studies
+
+```{r pooled-ai-use}
+pooled_ai_composite <- lmer(composite ~ version * ai_use + study + (1 | participant_id) +
+                              (version | stimulus_id), data = pooled, control = ctrl)
+pooled_ai_deference <- lmer(deference ~ version * ai_use + study + (1 | participant_id) +
+                              (version | stimulus_id), data = pooled, control = ctrl)
+summary(pooled_ai_composite)$coefficients
+summary(pooled_ai_deference)$coefficients
+
+# Rewrite effect among participants who never use AI (1) or use it several times a day (5)
+emmeans(pooled_ai_composite, ~ version | ai_use, at = list(ai_use = c(1, 5)),
+        lmer.df = "satterthwaite") %>%
+  contrast(rewrite_effect) %>%
+  summary(infer = TRUE)
+emmeans(pooled_ai_deference, ~ version | ai_use, at = list(ai_use = c(1, 5)),
+        lmer.df = "satterthwaite") %>%
+  contrast(rewrite_effect) %>%
+  summary(infer = TRUE)
+```
+
+```{r pooled-hallucination}
+# Hallucination beliefs are in units of 10 points (0 = almost never, 10 = almost always)
+pooled_hallucination_composite <- lmer(composite ~ version * hallucination10 + study +
+                                         (1 | participant_id) + (version | stimulus_id),
+                                       data = pooled, control = ctrl)
+pooled_hallucination_deference <- lmer(deference ~ version * hallucination10 + study +
+                                         (1 | participant_id) + (version | stimulus_id),
+                                       data = pooled, control = ctrl)
+summary(pooled_hallucination_composite)$coefficients
+summary(pooled_hallucination_deference)$coefficients
+
+# Rewrite effect at each end of the scale
+emmeans(pooled_hallucination_composite, ~ version | hallucination10,
+        at = list(hallucination10 = c(0, 10)), lmer.df = "satterthwaite") %>%
+  contrast(rewrite_effect) %>%
+  summary(infer = TRUE)
+emmeans(pooled_hallucination_deference, ~ version | hallucination10,
+        at = list(hallucination10 = c(0, 10)), lmer.df = "satterthwaite") %>%
+  contrast(rewrite_effect) %>%
+  summary(infer = TRUE)
+```
+
+```{r high-hallucination}
+# Participants who rated how often LLMs hallucinate at 76 or higher
+high_hallucination <- filter(pooled, hallucination >= 76)
+n_distinct(high_hallucination$participant_id)
+
+high_composite <- lmer(composite ~ version + study + (1 | participant_id) + (version | stimulus_id),
+                       data = high_hallucination, control = ctrl)
+# (The model with random slopes for version was singular.)
+high_deference <- lmer(deference ~ version + study + (1 | participant_id) + (1 | stimulus_id),
+                       data = high_hallucination, control = ctrl)
+summary(contrast(emmeans(high_composite, ~ version, lmer.df = "satterthwaite"), rewrite_effect),
+        infer = TRUE) %>%
+  kable(digits = 4)
+summary(contrast(emmeans(high_deference, ~ version, lmer.df = "satterthwaite"), rewrite_effect),
+        infer = TRUE) %>%
+  kable(digits = 4)
+```
+
+## Do explanations that start out with lower ratings gain more? (fig. S13)
+
+Comparing an explanation's original rating with its gain from the same participants is
+biased, because random error in the original rating affects both. Instead, the original
+ratings come from one random half of the participants and the gains from the other half.
+This is repeated for 200 random splits, in both directions. The slope is the change in
+the rewrite effect for each 1-SD increase in the original rating (within study).
+
+```{r split-half}
+all_versions1 <- all_versions %>% filter(study == "Study 1", version != "human rewrite")
+
+# One random split: original ratings from `half_a`, gains from `half_b`
+gains_by_explanation <- function(half_a, half_b, rating, outcome) {
+  original <- half_a %>%
+    filter(version == "original") %>%
+    group_by(study, stimulus_id, domain) %>%
+    summarise(original_rating = mean(.data[[rating]]), .groups = "drop") %>%
+    group_by(study) %>%
+    mutate(original_z = (original_rating - mean(original_rating)) / sd(original_rating)) %>%
+    ungroup()
+  gain <- half_b %>%
+    group_by(stimulus_id, version) %>%
+    summarise(mean_outcome = mean(.data[[outcome]]), .groups = "drop") %>%
+    pivot_wider(names_from = version, values_from = mean_outcome) %>%
+    mutate(gain = rewrite - original) %>%
+    select(stimulus_id, gain)
+  inner_join(original, gain, by = "stimulus_id") %>% filter(!is.na(gain))
+}
+
+# 200 random splits. `model` is the regression fitted to each split.
+split_half <- function(data, rating, outcome, model, seed) {
+  set.seed(seed)
+  ids <- unique(data$participant_id)
+  results <- data.frame()
+  for (split in 1:200) {
+    half <- sample(rep(1:2, length.out = length(ids)))
+    group1 <- filter(data, participant_id %in% ids[half == 1])
+    group2 <- filter(data, participant_id %in% ids[half == 2])
+    fit1 <- summary(lm(model, data = gains_by_explanation(group1, group2, rating, outcome)))
+    fit2 <- summary(lm(model, data = gains_by_explanation(group2, group1, rating, outcome)))
+    results <- rbind(results, data.frame(
+      split, direction = 1:2,
+      slope = c(fit1$coefficients["original_z", "Estimate"], fit2$coefficients["original_z", "Estimate"]),
+      p = c(fit1$coefficients["original_z", "Pr(>|t|)"], fit2$coefficients["original_z", "Pr(>|t|)"])))
+  }
+  results
+}
+
+# Median slope across splits (averaging the two directions within each split), and the
+# combined p value: twice the median p value (Meinshausen et al., 2009)
+summarise_splits <- function(results) {
+  slopes <- tapply(results$slope, results$split, mean)
+  c(median_slope = median(slopes), p = min(1, 2 * median(results$p)))
+}
+```
+
+```{r initial-evaluations}
+# Study 1
+summarise_splits(split_half(all_versions1, "composite", "composite", gain ~ original_z, seed = 1))
+summarise_splits(split_half(all_versions1, "composite", "deference", gain ~ original_z, seed = 1))
+
+# Studies 1-3
+summarise_splits(split_half(pooled, "composite", "composite", gain ~ original_z + study, seed = 1))
+summarise_splits(split_half(pooled, "composite", "deference", gain ~ original_z + study, seed = 1))
+
+# Study 3
+summarise_splits(split_half(pooled3, "composite", "composite", gain ~ original_z, seed = 1))
+summarise_splits(split_half(pooled3, "composite", "deference", gain ~ original_z, seed = 1))
+```
+
+### Does rewriting reduce the differences between explanations?
+
+Each version has its own random effect for explanations, so the model estimates how much
+explanations differ within each version and how strongly the versions are correlated.
+
+```{r variability}
+all_versions1 <- filter(all_versions, study == "Study 1") %>%
+  mutate(version = factor(version, c("original", "rewrite", "human rewrite")))
+spread1 <- lmer(composite ~ version + domain + (1 | participant_id) + (0 + version | stimulus_id),
+                data = all_versions1, control = ctrl)
+spread3 <- lmer(composite ~ version + modality + domain + (1 | participant_id) +
+                  (0 + version | stimulus_id),
+                data = pooled3, control = ctrl)
+
+# Ratio of the SDs (rewrite / original), their correlation, and the change in the rewrite
+# effect for each 1-SD increase in the original's rating
+spread <- function(model) {
+  sds <- attr(VarCorr(model)$stimulus_id, "stddev")
+  correlations <- attr(VarCorr(model)$stimulus_id, "correlation")
+  c(sd_ratio = sds[-1] / sds[1],
+    correlation = correlations[1, -1],
+    gain_per_sd = correlations[1, -1] * sds[-1] - sds[1])
+}
+spread(spread1)
+spread(spread3)
+
+# 95% intervals from 200 bootstrap samples
+boot1 <- bootMer(spread1, spread, nsim = 200, seed = 7, type = "parametric")
+boot3 <- bootMer(spread3, spread, nsim = 200, seed = 7, type = "parametric")
+apply(boot1$t, 2, quantile, c(.025, .975), na.rm = TRUE)
+apply(boot3$t, 2, quantile, c(.025, .975), na.rm = TRUE)
+```
+
+```{r ceiling}
+# Are ratings of the rewrites close to the top of the scale?
+pooled %>%
+  filter(version == "rewrite", study != "Study 2") %>%
+  group_by(study, stimulus_id) %>%
+  mutate(explanation_mean = mean(composite)) %>%
+  group_by(study) %>%
+  summarise(highest_explanation_mean = max(explanation_mean),
+            share_of_ratings_95_or_above = mean(composite >= 95)) %>%
+  kable(digits = 3)
+```
+
+### Values for fig. S13 (Study 1)
+
+The lines control for domain. Panel A uses the same participants for both axes; panel B
+shows the random split whose slope is closest to the median of the 200 splits.
+
+```{r figure-s13}
+# Panel A: mean ratings of each explanation from all participants
+panel_a <- pooled1 %>%
+  group_by(stimulus_id, domain, version) %>%
+  summarise(composite = mean(composite), .groups = "drop") %>%
+  pivot_wider(names_from = version, values_from = composite) %>%
+  mutate(gain = rewrite - original, original_centered = original - mean(original),
+         domain = factor(domain))
+contrasts(panel_a$domain) <- contr.sum(4)
+line_a <- lm(gain ~ original_centered * domain, data = panel_a)
+summary(line_a)
+confint(line_a)
+
+# Panel B: the same model for both directions of each random split
+set.seed(1)
+ids <- unique(pooled1$participant_id)
+splits <- list()
+for (i in 1:200) {
+  half <- sample(rep(1:2, length.out = length(ids)))
+  group1 <- filter(pooled1, participant_id %in% ids[half == 1])
+  group2 <- filter(pooled1, participant_id %in% ids[half == 2])
+  splits[[2 * i - 1]] <- gains_by_explanation(group1, group2, "composite", "composite")
+  splits[[2 * i]]     <- gains_by_explanation(group2, group1, "composite", "composite")
+}
+slopes <- c()
+for (i in 1:400) {
+  split <- splits[[i]] %>%
+    mutate(original_centered = original_rating - mean(original_rating), domain = factor(domain))
+  contrasts(split$domain) <- contr.sum(4)
+  slopes[i] <- coef(lm(gain ~ original_centered * domain, data = split))["original_centered"]
+}
+# Average the two directions of each split, then take the median
+median_slope <- median(colMeans(matrix(slopes, nrow = 2)))
+median_slope
+panel_b <- splits[[which.min(abs(slopes - median_slope))]]
+
+# Points and the two ends of each line
+ends_a <- range(panel_a$original)
+ends_b <- range(panel_b$original_rating)
+bind_rows(
+  data.frame(panel = "A", element = "point", x = panel_a$original, y = panel_a$gain),
+  data.frame(panel = "A", element = "line", x = ends_a,
+             y = coef(line_a)["(Intercept)"] +
+               coef(line_a)["original_centered"] * (ends_a - mean(panel_a$original))),
+  data.frame(panel = "B", element = "point", x = panel_b$original_rating, y = panel_b$gain),
+  data.frame(panel = "B", element = "line", x = ends_b,
+             y = mean(panel_b$gain) + median_slope * (ends_b - mean(panel_b$original_rating)))
+) %>%
+  write_csv("../data/figure_s13_initial_evaluations.csv")
+```
+
+## Perceived objectivity of the originals (fig. S14)
+
+```{r objectivity}
+# Does perceived objectivity of the originals differ across domains? (Studies 1 and 2)
+originals <- pooled %>%
+  filter(version == "original", study != "Study 3") %>%
+  mutate(study = factor(study), domain = factor(domain))
+m_objectivity <- lmer(objectivity ~ domain + study + (1 | stimulus_id), data = originals,
+                      control = ctrl)
+anova(m_objectivity)
+emmeans(m_objectivity, ~ domain, lmer.df = "satterthwaite") %>% summary() %>% kable(digits = 2)
+```
+
+The same split-half analysis, with the objectivity of the original in place of its
+composite rating. Adding `study:domain` compares explanations only within the same study
+and domain.
+
+```{r objectivity-split-half}
+# Study 1
+summarise_splits(split_half(pooled1, "objectivity", "deference", gain ~ original_z, seed = 11))
+summarise_splits(split_half(pooled1, "objectivity", "deference", gain ~ original_z + domain, seed = 11))
+
+# Studies 1-3
+objectivity_deference <- split_half(pooled, "objectivity", "deference", gain ~ original_z + study,
+                                    seed = 12)
+objectivity_composite <- split_half(pooled, "objectivity", "composite", gain ~ original_z + study,
+                                    seed = 13)
+summarise_splits(objectivity_deference)
+summarise_splits(objectivity_composite)
+summarise_splits(split_half(pooled, "objectivity", "deference",
+                            gain ~ original_z + study:domain, seed = 12))
+summarise_splits(split_half(pooled, "objectivity", "composite",
+                            gain ~ original_z + study:domain, seed = 13))
+```
+
+### Values for fig. S14
+
+```{r figure-s14}
+ids <- unique(pooled$participant_id)
+
+# Composite: same participants for both axes
+same <- gains_by_explanation(pooled, pooled, "objectivity", "composite")
+same_slope <- coef(lm(gain ~ original_z + study, data = same))["original_z"]
+same_slope
+
+# Composite: the split whose slope is closest to the median of the 200 splits
+median_slope <- summarise_splits(objectivity_composite)["median_slope"]
+closest <- objectivity_composite[which.min(abs(objectivity_composite$slope - median_slope)), ]
+set.seed(13)
+for (i in 1:closest$split) half <- sample(rep(1:2, length.out = length(ids)))
+group1 <- filter(pooled, participant_id %in% ids[half == closest$direction])
+group2 <- filter(pooled, participant_id %in% ids[half != closest$direction])
+split <- gains_by_explanation(group1, group2, "objectivity", "composite")
+
+ends_same  <- range(same$original_z)
+ends_split <- range(split$original_z)
+values_composite <- bind_rows(
+  data.frame(panel = "same", element = "point", x = same$original_z, y = same$gain,
+             moral = same$domain == "moral"),
+  data.frame(panel = "same", element = "line", x = ends_same,
+             y = mean(same$gain) + same_slope * (ends_same - mean(same$original_z))),
+  data.frame(panel = "split", element = "point", x = split$original_z, y = split$gain,
+             moral = split$domain == "moral"),
+  data.frame(panel = "split", element = "line", x = ends_split,
+             y = mean(split$gain) + median_slope * (ends_split - mean(split$original_z))))
+
+# Deference: same participants for both axes
+same <- gains_by_explanation(pooled, pooled, "objectivity", "deference")
+same_slope <- coef(lm(gain ~ original_z + study, data = same))["original_z"]
+same_slope
+
+# Deference: the split whose slope is closest to the median of the 200 splits
+median_slope <- summarise_splits(objectivity_deference)["median_slope"]
+closest <- objectivity_deference[which.min(abs(objectivity_deference$slope - median_slope)), ]
+set.seed(12)
+for (i in 1:closest$split) half <- sample(rep(1:2, length.out = length(ids)))
+group1 <- filter(pooled, participant_id %in% ids[half == closest$direction])
+group2 <- filter(pooled, participant_id %in% ids[half != closest$direction])
+split <- gains_by_explanation(group1, group2, "objectivity", "deference")
+
+ends_same  <- range(same$original_z)
+ends_split <- range(split$original_z)
+values_deference <- bind_rows(
+  data.frame(panel = "same", element = "point", x = same$original_z, y = same$gain,
+             moral = same$domain == "moral"),
+  data.frame(panel = "same", element = "line", x = ends_same,
+             y = mean(same$gain) + same_slope * (ends_same - mean(same$original_z))),
+  data.frame(panel = "split", element = "point", x = split$original_z, y = split$gain,
+             moral = split$domain == "moral"),
+  data.frame(panel = "split", element = "line", x = ends_split,
+             y = mean(split$gain) + median_slope * (ends_split - mean(split$original_z))))
+
+bind_rows(composite = values_composite, deference = values_deference, .id = "outcome") %>%
+  write_csv("../data/figure_s14_initial_objectivity.csv")
+```
+
+# Supplement: Study 3
+
+## Perceived AI authorship
+
+```{r study3-ai-authorship}
+m_ai_rating <- lmer(ai_rating ~ version * modality + domain + (1 | participant_id) +
+                      (version | stimulus_id),
+                    data = data3, control = ctrl)
+contrast(emmeans(m_ai_rating, ~ version), rewrite_effect)
+contrast(emmeans(m_ai_rating, ~ version | modality), rewrite_effect)
+```
+
+## Text features (Table S2)
+
+```{r study3-text-features}
+read_csv("../text_features/study3_liwc.csv") %>%
+  mutate(version = recode(ColumnID, original_response = "original")) %>%
+  left_join(read_csv("../text_features/study3_readability.csv"), by = c("stimulus_id", "version")) %>%
+  group_by(modality = str_remove(stimulus_id, "_.*"), version) %>%
+  summarise(across(c(Analytic, Clout, Authentic, Tone, WPS, BigWords, certitude, Dic, perplexity,
+                     fk_ease, fk_grade), ~ mean(.x, na.rm = TRUE)), .groups = "drop") %>%
+  pivot_longer(Analytic:fk_grade, names_to = "feature") %>%
+  pivot_wider(names_from = c(modality, version)) %>%
+  kable(digits = 3)
+```
+
+## Cronbach's alpha
+
+```{r study3-cronbach}
+items3 <- ratings3 %>%
+  select(participant_id, stimulus_id, construct, item, value) %>%
+  pivot_wider(names_from = c(construct, item), values_from = value) %>%
+  select(-participant_id, -stimulus_id)
+
+# Composite (18 items) and deference (3 items)
+psych::alpha(select(items3, -starts_with("deference")))$total$raw_alpha
+psych::alpha(select(items3, starts_with("deference")))$total$raw_alpha
+
+# The six measures in the composite
+psych::alpha(select(items3, starts_with("fluency")))$total$raw_alpha
+psych::alpha(select(items3, starts_with("competence")))$total$raw_alpha
+psych::alpha(select(items3, starts_with("truth")))$total$raw_alpha
+psych::alpha(select(items3, starts_with("understanding")))$total$raw_alpha
+psych::alpha(select(items3, starts_with("quality")))$total$raw_alpha
+psych::alpha(select(items3, starts_with("objectivity")))$total$raw_alpha
+```
+
+## Do the effects differ across domains? (fig. S3)
+
+```{r study3-domains}
+domain_composite <- lmer(composite ~ version * modality * domain + (1 | participant_id) +
+                           (version | stimulus_id), data = data3, control = ctrl)
+domain_deference <- lmer(deference ~ version * modality * domain + (1 | participant_id) +
+                           (version | stimulus_id), data = data3, control = ctrl)
+anova(domain_composite)
+anova(domain_deference)
+
+# Rewrites vs. originals within each modality and domain
+contrast(emmeans(domain_composite, ~ version | modality * domain), rewrite_effect)
+contrast(emmeans(domain_deference, ~ version | modality * domain), rewrite_effect)
+```
+
+```{r study3-domains-preregistered}
+# Preregistered version of the same question: the four combinations of version and
+# modality as one factor (source)
+data3 <- data3 %>%
+  mutate(source = factor(paste(modality, version),
+                         c("verbal original", "verbal rewrite", "written original", "written rewrite")))
+source_composite <- lmer(composite ~ source * domain + (1 | participant_id) + (version | stimulus_id),
+                         data = data3, control = ctrl)
+source_deference <- lmer(deference ~ source * domain + (1 | participant_id) + (version | stimulus_id),
+                         data = data3, control = ctrl)
+anova(source_composite)
+anova(source_deference)
+```
+
+## Mediation within each modality
+
+```{r study3-mediation-by-modality}
+set.seed(2027)
+verbal  <- filter(data3, modality == "verbal")
+written <- filter(data3, modality == "written")
+
+# Verbal explanations
+verbal_a <- lmer(composite ~ version + domain + (1 | participant_id) + (version | stimulus_id),
+                 data = verbal, control = ctrl)
+verbal_b <- lmer(deference ~ composite + version + domain + (1 | participant_id) +
+                   (version | stimulus_id), data = verbal, control = ctrl)
+a <- summary(contrast(emmeans(verbal_a, ~ version), rewrite_effect))
+b <- summary(verbal_b)$coefficients["composite", ]
+contrast(emmeans(verbal_b, ~ version), rewrite_effect)
+a$estimate * b["Estimate"]
+quantile(rnorm(5000, a$estimate, a$SE) * rnorm(5000, b["Estimate"], b["Std. Error"]), c(.025, .975))
+
+# Written explanations. (The model with the composite was singular with random slopes.)
+written_a <- lmer(composite ~ version + domain + (1 | participant_id) + (version | stimulus_id),
+                  data = written, control = ctrl)
+written_b <- lmer(deference ~ composite + version + domain + (1 | participant_id) +
+                    (1 | stimulus_id), data = written, control = ctrl)
+a <- summary(contrast(emmeans(written_a, ~ version), rewrite_effect))
+b <- summary(written_b)$coefficients["composite", ]
+contrast(emmeans(written_b, ~ version), rewrite_effect)
+a$estimate * b["Estimate"]
+quantile(rnorm(5000, a$estimate, a$SE) * rnorm(5000, b["Estimate"], b["Std. Error"]), c(.025, .975))
+```
+
+## Mediation within each domain
+
+```{r study3-mediation-by-domain}
+domain_a <- lmer(composite ~ version * domain + modality + (1 | participant_id) +
+                   (version | stimulus_id), data = data3, control = ctrl)
+domain_b <- lmer(deference ~ composite * domain + version * domain + modality +
+                   (1 | participant_id) + (version | stimulus_id), data = data3, control = ctrl)
+
+a <- summary(contrast(emmeans(domain_a, ~ version | domain), rewrite_effect))
+b <- summary(emtrends(domain_b, ~ domain, var = "composite"))
+for (i in 1:4) {
+  draws <- rnorm(5000, a$estimate[i], a$SE[i]) * rnorm(5000, b$composite.trend[i], b$SE[i])
+  cat(levels(data3$domain)[i], a$estimate[i] * b$composite.trend[i],
+      quantile(draws, c(.025, .975)), "\n")
+}
+
+# Does the association between the composite and deference differ across domains?
+anova(domain_b)["composite:domain", ]
+```
+
+# Save the estimates for Fig 3A-C and figs S3 and S7B
+
+```{r figure-values}
+# Estimated means with 95% confidence intervals, overall and within each domain
+bind_rows(
+  as_tibble(emmeans(m_composite, ~ version * modality)) %>% mutate(outcome = "composite", domain = "all"),
+  as_tibble(emmeans(m_deference, ~ version * modality)) %>% mutate(outcome = "deference", domain = "all"),
+  as_tibble(emmeans(m_hire, ~ version * modality)) %>% mutate(outcome = "hire", domain = "all"),
+  as_tibble(emmeans(m_ai_rating, ~ version * modality)) %>% mutate(outcome = "ai_rating", domain = "all"),
+  as_tibble(emmeans(domain_composite, ~ version * modality | domain)) %>% mutate(outcome = "composite"),
+  as_tibble(emmeans(domain_deference, ~ version * modality | domain)) %>% mutate(outcome = "deference")
+) %>%
+  select(outcome, domain, modality, version, mean = emmean, lower = lower.CL, upper = upper.CL) %>%
+  write_csv("../data/study3_figure_means.csv")
+
+# Rewrites vs. originals within each modality. Holm correction: across the four
+# comparisons for the composite and deference, across the two modalities for hiring and
+# perceived AI authorship, and across the four domains within each modality.
+by_domain_composite <- as_tibble(contrast(emmeans(domain_composite, ~ version | modality * domain),
+                                          rewrite_effect))
+by_domain_deference <- as_tibble(contrast(emmeans(domain_deference, ~ version | modality * domain),
+                                          rewrite_effect))
+modality_ai_rating <- summary(contrast(emmeans(m_ai_rating, ~ version | modality), rewrite_effect))
+bind_rows(
+  data.frame(outcome = "composite", domain = "all", modality = modality_composite$modality,
+             p_holm = p_holm_main[1:2]),
+  data.frame(outcome = "deference", domain = "all", modality = modality_deference$modality,
+             p_holm = p_holm_main[3:4]),
+  data.frame(outcome = "hire", domain = "all", modality = modality_hire$modality, p_holm = p_holm_hire),
+  data.frame(outcome = "ai_rating", domain = "all", modality = modality_ai_rating$modality,
+             p_holm = p.adjust(modality_ai_rating$p.value, "holm")),
+  by_domain_composite %>% group_by(modality) %>%
+    mutate(outcome = "composite", p_holm = p.adjust(p.value, "holm")) %>% ungroup(),
+  by_domain_deference %>% group_by(modality) %>%
+    mutate(outcome = "deference", p_holm = p.adjust(p.value, "holm")) %>% ungroup()
+) %>%
+  select(outcome, domain, modality, p_holm) %>%
+  write_csv("../data/study3_figure_comparisons.csv")
+```

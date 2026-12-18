@@ -1,0 +1,126 @@
+source,outcome,N,rung,n,share
+Intermediate (SD 3),composite,1344,maximal,956,0.956
+Intermediate (SD 3),composite,1344,slope c1 only,2,0.002
+Intermediate (SD 3),composite,1344,slope c2 only,9,0.009
+Intermediate (SD 3),composite,1344,zero-correlation,33,0.033
+Intermediate (SD 3),composite,1792,maximal,980,0.98
+Intermediate (SD 3),composite,1792,slope c1 only,2,0.002
+Intermediate (SD 3),composite,1792,slope c2 only,1,0.001
+Intermediate (SD 3),composite,1792,zero-correlation,17,0.017
+Intermediate (SD 3),deference,1344,maximal,832,0.832
+Intermediate (SD 3),deference,1344,slope c1 only,20,0.02
+Intermediate (SD 3),deference,1344,slope c2 only,20,0.02
+Intermediate (SD 3),deference,1344,zero-correlation,128,0.128
+Intermediate (SD 3),deference,1792,maximal,917,0.917
+Intermediate (SD 3),deference,1792,slope c1 only,4,0.004
+Intermediate (SD 3),deference,1792,slope c2 only,7,0.007
+Intermediate (SD 3),deference,1792,zero-correlation,72,0.072
+Intermediate (SD 5),composite,1344,maximal,1000,1
+Intermediate (SD 5),composite,1792,maximal,1000,1
+Intermediate (SD 5),deference,1344,maximal,983,0.983
+Intermediate (SD 5),deference,1344,zero-correlation,17,0.017
+Intermediate (SD 5),deference,1792,maximal,996,0.996
+Intermediate (SD 5),deference,1792,zero-correlation,4,0.004
+Pilot 2,composite,224,maximal,941,0.941
+Pilot 2,composite,224,slope c1 only,6,0.006
+Pilot 2,composite,224,slope c2 only,5,0.005
+Pilot 2,composite,224,zero-correlation,48,0.048
+Pilot 2,composite,448,maximal,997,0.997
+Pilot 2,composite,448,zero-correlation,3,0.003
+Pilot 2,composite,672,maximal,1000,1
+Pilot 2,composite,896,maximal,1000,1
+Pilot 2,composite,1344,maximal,1000,1
+Pilot 2,composite,1792,maximal,1000,1
+Pilot 2,composite,2240,maximal,1000,1
+Pilot 2,composite,3360,maximal,1000,1
+Pilot 2,deference,224,maximal,936,0.936
+Pilot 2,deference,224,slope c1 only,6,0.006
+Pilot 2,deference,224,slope c2 only,5,0.005
+Pilot 2,deference,224,zero-correlation,53,0.053
+Pilot 2,deference,448,maximal,1000,1
+Pilot 2,deference,672,maximal,1000,1
+Pilot 2,deference,896,maximal,1000,1
+Pilot 2,deference,1344,maximal,1000,1
+Pilot 2,deference,1792,maximal,1000,1
+Pilot 2,deference,2240,maximal,1000,1
+Pilot 2,deference,3360,maximal,1000,1
+Study 3,composite,224,intercepts only,229,0.229
+Study 3,composite,224,maximal,144,0.144
+Study 3,composite,224,slope c1 only,239,0.239
+Study 3,composite,224,slope c2 only,218,0.218
+Study 3,composite,224,zero-correlation,170,0.17
+Study 3,composite,448,intercepts only,183,0.183
+Study 3,composite,448,maximal,160,0.16
+Study 3,composite,448,slope c1 only,233,0.233
+Study 3,composite,448,slope c2 only,254,0.254
+Study 3,composite,448,zero-correlation,170,0.17
+Study 3,composite,672,intercepts only,151,0.151
+Study 3,composite,672,maximal,193,0.193
+Study 3,composite,672,slope c1 only,252,0.252
+Study 3,composite,672,slope c2 only,216,0.216
+Study 3,composite,672,zero-correlation,188,0.188
+Study 3,composite,896,intercepts only,108,0.108
+Study 3,composite,896,maximal,234,0.234
+Study 3,composite,896,slope c1 only,240,0.24
+Study 3,composite,896,slope c2 only,220,0.22
+Study 3,composite,896,zero-correlation,198,0.198
+Study 3,composite,1344,intercepts only,69,0.069
+Study 3,composite,1344,maximal,292,0.292
+Study 3,composite,1344,slope c1 only,181,0.181
+Study 3,composite,1344,slope c2 only,205,0.205
+Study 3,composite,1344,zero-correlation,253,0.253
+Study 3,composite,1792,intercepts only,39,0.039
+Study 3,composite,1792,maximal,388,0.388
+Study 3,composite,1792,slope c1 only,155,0.155
+Study 3,composite,1792,slope c2 only,161,0.161
+Study 3,composite,1792,zero-correlation,257,0.257
+Study 3,composite,2240,intercepts only,24,0.024
+Study 3,composite,2240,maximal,478,0.478
+Study 3,composite,2240,slope c1 only,142,0.142
+Study 3,composite,2240,slope c2 only,120,0.12
+Study 3,composite,2240,zero-correlation,236,0.236
+Study 3,composite,3360,intercepts only,4,0.004
+Study 3,composite,3360,maximal,646,0.646
+Study 3,composite,3360,slope c1 only,55,0.055
+Study 3,composite,3360,slope c2 only,51,0.051
+Study 3,composite,3360,zero-correlation,244,0.244
+Study 3,deference,224,intercepts only,255,0.255
+Study 3,deference,224,maximal,111,0.111
+Study 3,deference,224,slope c1 only,260,0.26
+Study 3,deference,224,slope c2 only,228,0.228
+Study 3,deference,224,zero-correlation,146,0.146
+Study 3,deference,448,intercepts only,239,0.239
+Study 3,deference,448,maximal,111,0.111
+Study 3,deference,448,slope c1 only,226,0.226
+Study 3,deference,448,slope c2 only,256,0.256
+Study 3,deference,448,zero-correlation,168,0.168
+Study 3,deference,672,intercepts only,179,0.179
+Study 3,deference,672,maximal,133,0.133
+Study 3,deference,672,slope c1 only,239,0.239
+Study 3,deference,672,slope c2 only,252,0.252
+Study 3,deference,672,zero-correlation,197,0.197
+Study 3,deference,896,intercepts only,187,0.187
+Study 3,deference,896,maximal,148,0.148
+Study 3,deference,896,slope c1 only,234,0.234
+Study 3,deference,896,slope c2 only,234,0.234
+Study 3,deference,896,zero-correlation,197,0.197
+Study 3,deference,1344,intercepts only,150,0.15
+Study 3,deference,1344,maximal,195,0.195
+Study 3,deference,1344,slope c1 only,243,0.243
+Study 3,deference,1344,slope c2 only,224,0.224
+Study 3,deference,1344,zero-correlation,188,0.188
+Study 3,deference,1792,intercepts only,115,0.115
+Study 3,deference,1792,maximal,224,0.224
+Study 3,deference,1792,slope c1 only,251,0.251
+Study 3,deference,1792,slope c2 only,209,0.209
+Study 3,deference,1792,zero-correlation,201,0.201
+Study 3,deference,2240,intercepts only,81,0.081
+Study 3,deference,2240,maximal,294,0.294
+Study 3,deference,2240,slope c1 only,196,0.196
+Study 3,deference,2240,slope c2 only,196,0.196
+Study 3,deference,2240,zero-correlation,233,0.233
+Study 3,deference,3360,intercepts only,28,0.028
+Study 3,deference,3360,maximal,362,0.362
+Study 3,deference,3360,slope c1 only,144,0.144
+Study 3,deference,3360,slope c2 only,173,0.173
+Study 3,deference,3360,zero-correlation,293,0.293

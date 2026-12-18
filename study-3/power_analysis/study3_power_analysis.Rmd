@@ -1,0 +1,480 @@
+---
+title: "Study 3 Power Analysis"
+author: "Bella Fascendini"
+date: "`r format(Sys.Date(), '%B %d, %Y')`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: show
+    theme: flatly
+    df_print: kable
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+```
+
+# Overview
+
+Simulation-based power analysis for Study 3. Datasets are simulated with
+parameters estimated from Study 1 (participant, explanation, and residual
+variance), the preregistered Study 3 model is refit to each simulated dataset,
+and power is the proportion of significant tests. With `RUN_SIMULATION` set to
+`FALSE`, the report uses the saved results of the simulations
+(`study3_*.csv`; 2,000 simulated datasets per setting).
+
+**Design.** `domain` is between-subjects (financial, legal, medical, science)
+and is included as a covariate. `source` is within-subjects, a 2 × 2 of
+`rewrite` (original / rewrite) × `modality` (verbal / written). Each participant
+rates four explanations from one domain, one per cell, counterbalanced so that
+every explanation is seen as both an original and a rewrite across the sample.
+
+**Tests.** The primary tests are the effect of LLM rewriting (averaged across
+modality) on the composite and deference, and the mediation of deference by the
+composite. The modality effect and the rewrite × modality interaction are
+secondary. Power is reported for all of them, because the interaction needs the
+largest sample.
+
+- `rewrite` is compared within explanations. Modality is sum-to-zero coded, so
+  this is the effect averaged across modality.
+- `modality` is compared between explanations, so its precision is limited by how
+  much explanations differ from one another (`sd_stim`).
+- The `rewrite × modality` interaction is also compared between explanations, and
+  its precision is limited by how much the rewrite effect varies across
+  explanations (`sigma_slope`). The rewrite effect for written explanations is
+  assumed to be half as large as the effect for verbal explanations
+  (`a_int = -0.5·a`). Section 5.6 varies this assumption from 0.3 to 0.7.
+
+Power is reported for each test without correction for multiple comparisons.
+
+**Variation of the rewrite effect across explanations.** If the rewrite effect
+varies across explanations, the standard error of the interaction cannot fall
+below about `sigma_slope / sqrt(number of explanations)`, however many
+participants are recruited. The main results use the `sigma_slope` estimated
+from Study 1 (composite ≈ 5.3, deference ≈ 3.9; Section 5.4). Sections 5.1 to 5.3
+show the results for `sigma_slope` values of 0, 3, and 6.
+
+```{r packages}
+suppressMessages({
+  library(lme4); library(lmerTest); library(emmeans)
+  library(ggplot2); library(dplyr); library(tidyr); library(readr)
+})
+```
+
+# 1. Configuration
+
+```{r config}
+RUN_SIMULATION <- as.logical(Sys.getenv("RUN_SIMULATION", "FALSE"))   # TRUE reruns the simulations
+N_SIMS  <- as.integer(Sys.getenv("N_SIMS",  "2000"))
+N_CORES <- as.integer(Sys.getenv("N_CORES", "9"))
+N_GRID  <- c(400, 800, 1200, 1800, 2600, 4000)   # total participants
+SIGMAS  <- c(0, 3, 6)                             # item-level SD of rewrite effect
+ALPHA   <- 0.05
+DOMS    <- c("financial", "legal", "medical", "science")
+N_ITEMS_PER_MOD <- 14L                            # per domain, per modality
+BETA_MOD <- 5                                     # assumed modality effect (points)
+N_MC    <- 2000                                   # Monte-Carlo draws per indirect-effect CI
+FRACS   <- c(0.3, 0.4, 0.5, 0.6, 0.7)             # written rewrite effect = frac × verbal (0.5 = default)
+ctrl <- lmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 2e5))
+# random-number streams for parallel simulations
+RNGkind("L'Ecuyer-CMRG")
+set.seed(1)
+```
+
+# 2. Generative-model parameters (from Study 1)
+
+`deference` = mean of the 3 deference items. `composite` = mean of the 18 items
+across the six non-deference constructs. The rewrite effect is the
+`LLM_REWRITE − ORIGINAL` contrast; variance components come from the
+intercept-style `(1|participant) + (1|stimulus)` fits.
+
+```{r estimate-params}
+estimate_params <- function() {
+  EXP1 <- "../../study-1/data/study1_data_long_clean.csv"
+  SRC  <- c("ORIGINAL", "LLM_REWRITE", "HUMAN_REWRITE")
+  D1   <- c("moral", "medical", "financial", "legal")
+  COMP <- c("competence","fluency","objectivity","quality","truth","understanding")
+  df <- read_csv(EXP1, show_col_types = FALSE) %>%
+    left_join(read_csv("../../study-1/data/study1_data_participants_clean.csv", show_col_types = FALSE),
+              by = "participant_id") %>%
+    mutate(source = factor(condition, levels = SRC), domain = factor(domain, levels = D1))
+  cs <- df %>% group_by(participant_id, stimulus_id, source, domain, construct) %>%
+    summarise(score = mean(value, na.rm = TRUE), .groups = "drop")
+  def  <- cs %>% filter(construct == "deference") %>% select(-construct)
+  comp <- cs %>% filter(construct %in% COMP) %>%
+    group_by(participant_id, stimulus_id, source, domain) %>%
+    summarise(score = mean(score, na.rm = TRUE), .groups = "drop")
+  fit_io <- function(form, d) { contrasts(d$domain) <- contr.sum(length(D1))
+    lmer(form, data = d, REML = TRUE, control = ctrl) }
+  vc <- function(m) { v <- as.data.frame(VarCorr(m))
+    list(pid = v$sdcor[v$grp=="participant_id"], stim = v$sdcor[v$grp=="stimulus_id"],
+         resid = v$sdcor[v$grp=="Residual"]) }
+  a_llm <- function(m) { e <- as.data.frame(summary(contrast(emmeans(m, ~source),
+             method="pairwise", adjust="none"))); -e$estimate[e$contrast=="ORIGINAL - LLM_REWRITE"] }
+  fc <- fit_io(score ~ source*domain + (1|participant_id) + (1|stimulus_id), comp)
+  fd <- fit_io(score ~ source*domain + (1|participant_id) + (1|stimulus_id), def)
+  # Item-level heterogeneity of the LLM rewrite effect = by-stimulus random slope
+  # (ORIGINAL vs LLM_REWRITE), which gives sigma_slope
+  est_sig <- function(dd) {
+    dd <- dd %>% filter(source %in% c("ORIGINAL","LLM_REWRITE")) %>%
+      mutate(rewrite = as.integer(source == "LLM_REWRITE"))
+    m <- suppressWarnings(suppressMessages(lmer(score ~ rewrite*domain +
+          (1|participant_id) + (rewrite | stimulus_id), data = dd, control = ctrl)))
+    v <- as.data.frame(VarCorr(m))
+    v$sdcor[v$grp=="stimulus_id" & v$var1=="rewrite" & is.na(v$var2)]
+  }
+  # Mediation paths: composite -> deference (b) and the direct rewrite effect (c').
+  # b is the composite slope in deference ~ composite + source*domain; c' is the
+  # average direct effect = total deference effect - a_comp*b. vc_def_y = the
+  # deference variance components *conditional on composite* (much smaller resid).
+  joined <- dplyr::inner_join(dplyr::rename(comp, composite = score),
+                              dplyr::rename(def,  deference = score),
+                              by = c("participant_id","stimulus_id","source","domain"))
+  fy <- fit_io(deference ~ composite + source*domain + (1|participant_id) + (1|stimulus_id), joined)
+  a_comp_v <- a_llm(fc); a_def_v <- a_llm(fd); b_v <- unname(fixef(fy)["composite"])
+  list(mu_comp = mean(comp$score), mu_def = mean(def$score),
+       a_comp = a_comp_v, a_def = a_def_v, vc_comp = vc(fc), vc_def = vc(fd),
+       sig_comp = est_sig(comp), sig_def = est_sig(def),
+       b_true = b_v, c_prime = a_def_v - a_comp_v * b_v, vc_def_y = vc(fy))
+}
+
+P <- estimate_params()
+
+# SD of the rewrite effect across explanations, estimated from Study 1
+SIG_EST <- list(composite = P$sig_comp, deference = P$sig_def)
+
+params_tbl <- tibble(
+  Parameter = c("mu_comp","mu_def","a rewrite (composite)","a rewrite (deference)",
+                "interaction (=half, composite)","interaction (=half, deference)",
+                "composite sd_pid","composite sd_stim","composite sd_resid",
+                "deference sd_pid","deference sd_stim","deference sd_resid",
+                "sigma_slope composite (Study 1)","sigma_slope deference (Study 1)"),
+  Value = round(c(P$mu_comp, P$mu_def, P$a_comp, P$a_def, 0.5*P$a_comp, 0.5*P$a_def,
+                  P$vc_comp$pid, P$vc_comp$stim, P$vc_comp$resid,
+                  P$vc_def$pid,  P$vc_def$stim,  P$vc_def$resid,
+                  P$sig_comp, P$sig_def), 3))
+knitr::kable(params_tbl, caption = "Generative-model parameters (from Study 1).")
+
+EFF <- list(
+  composite = list(mu=P$mu_comp, a=P$a_comp, a_int=-0.5*P$a_comp, beta_mod=BETA_MOD,
+                   sd_pid=P$vc_comp$pid, sd_stim=P$vc_comp$stim, sd_resid=P$vc_comp$resid),
+  deference = list(mu=P$mu_def,  a=P$a_def,  a_int=-0.5*P$a_def,  beta_mod=BETA_MOD,
+                   sd_pid=P$vc_def$pid,  sd_stim=P$vc_def$stim,  sd_resid=P$vc_def$resid))
+```
+
+# 3. Design, data-generating process, and fit
+
+The counterbalance interleaves domains (mod 4) and advances a within-domain index
+`q` through the items, so every item is seen as original (`q`) and rewrite
+(`q+1`) within its own domain.
+
+```{r machinery}
+build_design <- function(N) {
+  pp  <- seq_len(N)
+  dom <- DOMS[((pp - 1L) %% 4L) + 1L]
+  q   <- (pp - 1L) %/% 4L
+  k   <- N_ITEMS_PER_MOD
+  v_o <- (q %% k); v_r <- ((q + 1L) %% k)
+  w_o <- (q %% k); w_r <- ((q + 1L) %% k)
+  d <- data.frame(
+    pid      = rep(pp, each = 4L),
+    domain   = rep(dom, each = 4L),
+    modality = rep(c("verbal","verbal","written","written"), times = N),
+    rewrite  = rep(c(0L,1L,0L,1L), times = N),
+    item     = as.vector(rbind(v_o, v_r, w_o, w_r)) + 1L)
+  d$stim     <- paste0(d$domain, "_", d$modality, "_", d$item)
+  d$modality <- factor(d$modality, levels = c("verbal","written"))
+  d$domain   <- factor(d$domain,   levels = DOMS)
+  d
+}
+
+gen_y <- function(d, e, sigma_slope) {
+  pids <- unique(d$pid); stims <- unique(d$stim)
+  upid <- setNames(rnorm(length(pids), 0, e$sd_pid), pids)
+  u0   <- setNames(rnorm(length(stims), 0, e$sd_stim), stims)
+  u1   <- setNames(rnorm(length(stims), 0, sigma_slope), stims)  # by-stimulus rewrite slope
+  written <- as.integer(d$modality == "written")
+  e$mu + e$beta_mod*written + e$a*d$rewrite + e$a_int*d$rewrite*written +
+    upid[as.character(d$pid)] + u0[d$stim] + u1[d$stim]*d$rewrite +
+    rnorm(nrow(d), 0, e$sd_resid)
+}
+
+fit_pvals <- function(d, y) {
+  d$y <- y
+  # Sum-to-zero coding so the `rewrite` coefficient is the LLM-rewrite-vs-original
+  # effect averaged across modality, as preregistered
+  contrasts(d$modality) <- contr.sum(2)
+  contrasts(d$domain)   <- contr.sum(length(DOMS))
+  m <- tryCatch(suppressWarnings(suppressMessages(
+        lmer(y ~ rewrite*modality + domain + (1|pid) + (1 + rewrite||stim),
+             data = d, REML = TRUE, control = ctrl))), error = function(e) NULL)
+  if (is.null(m)) return(setNames(rep(NA_real_, 3), c("rewrite","modality","interaction")))
+  co <- coef(summary(m)); pv <- function(rn) if (rn %in% rownames(co)) co[rn,"Pr(>|t|)"] else NA_real_
+  c(rewrite = pv("rewrite"), modality = pv("modality1"),
+    interaction = pv("rewrite:modality1"))
+}
+
+simulate_once <- function(N, sigma_slope) {
+  # sigma_slope is one value for both outcomes or a named list with one per outcome.
+  # Returns the six p values (outcome_test).
+  d <- build_design(N); out <- c()
+  for (nm in c("composite","deference")) {
+    sg <- if (is.list(sigma_slope)) sigma_slope[[nm]] else sigma_slope
+    p <- fit_pvals(d, gen_y(d, EFF[[nm]], sg))
+    out <- c(out, setNames(p, paste0(nm, "_", names(p))))
+  }
+  out
+}
+
+# Power of each test, uncorrected
+test_power <- function(res) colMeans(res < ALPHA, na.rm = TRUE)
+
+# --- Mediation: composite mediates the rewrite -> deference effect ---
+# Simulated deference = mean + c' * rewrite + b * (composite - its mean) + random effects.
+# Returns 1 if the MC 95% CI of the indirect effect (a*b) excludes 0.
+simulate_mediation <- function(N) {
+  d <- build_design(N)
+  contrasts(d$modality) <- contr.sum(2); contrasts(d$domain) <- contr.sum(length(DOMS))
+  st <- unique(d$stim); pid <- unique(d$pid); w <- as.integer(d$modality == "written")
+  ec <- EFF$composite
+  comp_y <- ec$mu + ec$beta_mod*w + ec$a*d$rewrite + ec$a_int*d$rewrite*w +
+    setNames(rnorm(length(pid),0,ec$sd_pid),pid)[as.character(d$pid)] +
+    setNames(rnorm(length(st),0,ec$sd_stim),st)[d$stim] +
+    setNames(rnorm(length(st),0,SIG_EST$composite),st)[d$stim]*d$rewrite +
+    rnorm(nrow(d),0,ec$sd_resid)
+  vy <- P$vc_def_y
+  def_y <- P$mu_def + P$c_prime*d$rewrite + P$b_true*(comp_y - P$mu_comp) +
+    setNames(rnorm(length(pid),0,vy$pid),pid)[as.character(d$pid)] +
+    setNames(rnorm(length(st),0,vy$stim),st)[d$stim] +
+    setNames(rnorm(length(st),0,SIG_EST$deference),st)[d$stim]*d$rewrite +
+    rnorm(nrow(d),0,vy$resid)
+  d$composite <- comp_y; d$deference <- def_y
+  fit <- function(f) tryCatch(suppressWarnings(suppressMessages(
+    lmer(f, data = d, REML = TRUE, control = ctrl))), error = function(e) NULL)
+  ma <- fit(composite ~ rewrite + modality + domain + (1|pid) + (1 + rewrite||stim))
+  mb <- fit(deference ~ composite + rewrite + modality + domain + (1|pid) + (1 + rewrite||stim))
+  if (is.null(ma) || is.null(mb)) return(NA_integer_)
+  ae <- fixef(ma)["rewrite"];   ase <- sqrt(vcov(ma)["rewrite","rewrite"])
+  be <- fixef(mb)["composite"]; bse <- sqrt(vcov(mb)["composite","composite"])
+  ci <- quantile(rnorm(N_MC, ae, ase) * rnorm(N_MC, be, bse), c(.025, .975))
+  as.integer(ci[1] > 0 || ci[2] < 0)
+}
+
+# --- Sensitivity to the modality-effect fraction: written = frac * verbal ---
+simulate_interaction_frac <- function(N, frac) {
+  d <- build_design(N); out <- c()
+  for (nm in c("composite","deference")) {
+    e <- EFF[[nm]]; e$a_int <- (frac - 1) * e$a    # written rewrite effect = frac * verbal
+    p <- fit_pvals(d, gen_y(d, e, SIG_EST[[nm]]))
+    out <- c(out, setNames(unname(p["interaction"]), nm))
+  }
+  out
+}
+```
+
+# 4. Run the simulation
+
+```{r run-sims, cache = FALSE}
+if (RUN_SIMULATION) {
+  rows <- list()
+  for (sig in SIGMAS) for (N in N_GRID) {
+    t0 <- Sys.time()
+    res <- do.call(rbind, parallel::mclapply(seq_len(N_SIMS),
+              function(i) simulate_once(N, sig), mc.cores = N_CORES))
+    pwr <- test_power(res)
+    rows[[paste(sig,N)]] <- data.frame(sigma_slope = sig, N = N,
+        test = names(pwr), power = as.numeric(pwr))
+    cat(sprintf("sigma=%d N=%4d: %4.1f min | def_int=%.2f comp_int=%.2f\n",
+        sig, N, as.numeric(Sys.time()-t0, units="mins"),
+        pwr["deference_interaction"], pwr["composite_interaction"]))
+  }
+  power_df <- do.call(rbind, rows)
+  write_csv(power_df, "study3_power_by_N.csv")
+} else {
+  power_df <- read_csv("study3_power_by_N.csv", show_col_types = FALSE)
+}
+power_df <- power_df %>% separate(test, into = c("outcome","which"), sep = "_", remove = FALSE)
+```
+
+# 5. Results
+
+## 5.1 Interaction power vs N, by `sigma_slope`
+
+```{r plot-interaction, fig.width=10, fig.height=5}
+p1 <- power_df %>% filter(which == "interaction") %>%
+  ggplot(aes(N, power, color = factor(sigma_slope))) +
+  geom_hline(yintercept = .80, linetype = "dotted", color = "gray50") +
+  geom_hline(yintercept = .85, linetype = "dashed", color = "gray50") +
+  geom_line(linewidth = 1) + geom_point(size = 2.4) + facet_wrap(~ outcome) +
+  scale_y_continuous(limits = c(0,1), breaks = seq(0,1,.1)) +
+  scale_color_manual(values = c("0"="#1a9850","3"="#fdae61","6"="#d73027"),
+                     name = "item-level\nrewrite-slope SD") +
+  labs(title = "Rewrite × modality interaction power vs N",
+       subtitle = "Dotted line = 80% power; dashed line = 85% power",
+       x = "N (participants)", y = "power") +
+  theme_minimal(base_size = 11) + theme(legend.position = "bottom")
+print(p1)
+```
+
+## 5.2 Power by test (`sigma_slope = 3`)
+
+```{r plot-by-test, fig.width=10, fig.height=5}
+p2 <- power_df %>% filter(sigma_slope == 3) %>%
+  ggplot(aes(N, power, color = which)) +
+  geom_hline(yintercept = .80, linetype = "dotted", color = "gray50") +
+  geom_hline(yintercept = .85, linetype = "dashed", color = "gray50") +
+  geom_line(linewidth = 1) + geom_point(size = 2.4) + facet_wrap(~ outcome) +
+  scale_y_continuous(limits = c(0,1), breaks = seq(0,1,.1)) +
+  labs(title = "Power by test (sigma_slope = 3)",
+       subtitle = "Dotted line = 80% power; dashed line = 85% power",
+       x = "N (participants)", y = "power", color = "test") +
+  theme_minimal(base_size = 11) + theme(legend.position = "bottom")
+print(p2)
+```
+
+## 5.3 Power table
+
+```{r table}
+power_df %>% select(outcome, which, sigma_slope, N, power) %>%
+  mutate(power = round(power, 3)) %>%
+  pivot_wider(names_from = N, values_from = power) %>%
+  arrange(which, outcome, sigma_slope) %>%
+  knitr::kable(caption = "Empirical power by outcome × test × sigma_slope × N.")
+```
+
+## 5.4 Power at the `sigma_slope` estimated from Study 1
+
+These results use the `sigma_slope` estimated from Study 1 for each outcome
+(composite ≈ 5.3, deference ≈ 3.9) and were used to choose the sample size.
+
+```{r run-estimated, cache = FALSE}
+N_GRID_EST <- c(1176, 1456, 1792, 2240, 2520, 3192, 4480)   # multiples of 56
+if (RUN_SIMULATION) {
+  erows <- list()
+  for (N in N_GRID_EST) {
+    res <- do.call(rbind, parallel::mclapply(seq_len(N_SIMS),
+              function(i) simulate_once(N, SIG_EST), mc.cores = N_CORES))
+    pwr <- test_power(res)
+    erows[[as.character(N)]] <- data.frame(N = N, test = names(pwr), power = as.numeric(pwr))
+    cat(sprintf("estimated-sigma N=%4d: def_int=%.2f comp_int=%.2f\n",
+        N, pwr["deference_interaction"], pwr["composite_interaction"]))
+  }
+  est_df <- do.call(rbind, erows)
+  write_csv(est_df, "study3_power_estimated_sigma.csv")
+} else est_df <- read_csv("study3_power_estimated_sigma.csv", show_col_types = FALSE)
+est_df <- est_df %>% separate(test, into = c("outcome","which"), sep = "_", remove = FALSE)
+```
+
+```{r plot-estimated, fig.width=10, fig.height=5}
+p3 <- est_df %>% filter(which == "interaction") %>%
+  ggplot(aes(N, power, color = outcome)) +
+  geom_hline(yintercept = .80, linetype = "dotted", color = "gray50") +
+  geom_hline(yintercept = .85, linetype = "dashed", color = "gray50") +
+  geom_line(linewidth = 1) + geom_point(size = 2.6) +
+  scale_y_continuous(limits = c(0,1), breaks = seq(0,1,.1)) +
+  labs(title = "Interaction power at the sigma_slope estimated from Study 1",
+       subtitle = "Composite: sigma_slope = 5.3; deference: sigma_slope = 3.9",
+       x = "N (participants)", y = "power") +
+  theme_minimal(base_size = 11) + theme(legend.position = "bottom")
+print(p3)
+
+est_df %>% filter(which == "interaction") %>%
+  select(outcome, N, power) %>% mutate(power = round(power, 3)) %>%
+  pivot_wider(names_from = N, values_from = power) %>%
+  knitr::kable(caption = "Interaction power at the estimated sigma_slope.")
+```
+
+## 5.5 Mediation power (composite → deference indirect effect)
+
+Power is the proportion of simulated datasets whose
+Monte-Carlo 95% CI for the indirect effect (a·b) excludes 0, at the `sigma_slope`
+estimated from Study 1. The a path is the effect of rewriting on the composite, and the b path is the
+association between the composite and deference.
+
+```{r run-mediation, cache = FALSE}
+N_MED <- c(1792, 2520)
+if (RUN_SIMULATION) {
+  med_df <- data.frame(N = N_MED, power = sapply(N_MED, function(N) {
+    r <- unlist(parallel::mclapply(seq_len(N_SIMS), function(i) simulate_mediation(N),
+                                   mc.cores = N_CORES))
+    mean(r, na.rm = TRUE)
+  }))
+  write_csv(med_df, "study3_mediation_power.csv")
+} else med_df <- read_csv("study3_mediation_power.csv", show_col_types = FALSE)
+knitr::kable(med_df %>% mutate(power = round(power, 3)),
+  caption = "Indirect-effect power (MC 95% CI excludes 0), estimated sigma_slope.")
+```
+
+## 5.6 Sensitivity to the size of the written rewrite effect
+
+The main results assume that the rewrite effect for written explanations is half
+the effect for verbal explanations. Here that fraction varies from 0.3 to 0.7, at
+N = 2,520 and the estimated `sigma_slope`. Smaller fractions mean a larger
+interaction.
+
+```{r run-frac, cache = FALSE}
+N_FRAC <- 2520
+if (RUN_SIMULATION) {
+  frows <- list()
+  for (fr in FRACS) {
+    res <- do.call(rbind, parallel::mclapply(seq_len(N_SIMS),
+              function(i) simulate_interaction_frac(N_FRAC, fr), mc.cores = N_CORES))
+    pwr <- colMeans(res < ALPHA, na.rm = TRUE)
+    frows[[as.character(fr)]] <- data.frame(frac = fr, outcome = names(pwr), power = as.numeric(pwr))
+  }
+  frac_df <- do.call(rbind, frows)
+  write_csv(frac_df, "study3_interaction_frac.csv")
+} else frac_df <- read_csv("study3_interaction_frac.csv", show_col_types = FALSE)
+
+ggplot(frac_df, aes(frac, power, color = outcome)) +
+  geom_hline(yintercept = .80, linetype = "dotted", color = "gray50") +
+  geom_hline(yintercept = .85, linetype = "dashed", color = "gray50") +
+  geom_line(linewidth = 1) + geom_point(size = 2.6) +
+  scale_y_continuous(limits = c(0,1), breaks = seq(0,1,.1)) +
+  labs(title = sprintf("Interaction power by size of the written rewrite effect (N = %d)", N_FRAC),
+       subtitle = "The main results assume a fraction of 0.5",
+       x = "fraction (written / verbal rewrite effect)", y = "power") +
+  theme_minimal(base_size = 11) + theme(legend.position = "bottom")
+
+frac_df %>% mutate(power = round(power, 3)) %>%
+  pivot_wider(names_from = frac, values_from = power) %>%
+  knitr::kable(caption = "Interaction power by fraction (columns) × outcome.")
+```
+
+# 6. Summary
+
+```{r decision}
+cat("sigma_slope of 0, 3, and 6 (same for both outcomes)\n")
+for (oc in c("deference","composite")) for (sig in SIGMAS) {
+  g <- power_df %>% filter(outcome==oc, which=="interaction", sigma_slope==sig) %>% arrange(N)
+  ok <- g %>% filter(power >= .85)
+  if (nrow(ok)) cat(sprintf("  %-9s interaction sigma=%d: N=%d reaches .85 (%.2f)\n", oc, sig, ok$N[1], ok$power[1]))
+  else cat(sprintf("  %-9s interaction sigma=%d: .85 not reached by N=%d (max %.2f)\n",
+                   oc, sig, max(g$N), max(g$power)))
+}
+cat("\nsigma_slope estimated from Study 1 (composite 5.3, deference 3.9)\n")
+for (oc in c("deference","composite")) {
+  g <- est_df %>% filter(outcome==oc, which=="interaction") %>% arrange(N)
+  ok <- g %>% filter(power >= .85)
+  if (nrow(ok)) cat(sprintf("  %-9s interaction: N=%d reaches .85 (%.2f); N=%d -> %.2f\n",
+                            oc, ok$N[1], ok$power[1], max(g$N), g$power[g$N==max(g$N)]))
+  else cat(sprintf("  %-9s interaction: .85 not reached by N=%d (max %.2f)\n", oc, max(g$N), max(g$power)))
+}
+cat("\nPower at N = 1,792 and N = 2,520\n")
+int_wide <- est_df %>% filter(which == "interaction", N %in% c(1792, 2520)) %>%
+  select(outcome, N, power) %>% tidyr::pivot_wider(names_from = N, values_from = power)
+for (i in seq_len(nrow(int_wide)))
+  cat(sprintf("  %-9s interaction: N=1792 -> %.2f | N=2520 -> %.2f\n",
+              int_wide$outcome[i], int_wide$`1792`[i], int_wide$`2520`[i]))
+cat(sprintf("  mediation (indirect effect): N=1792 -> %.2f | N=2520 -> %.2f\n",
+            med_df$power[med_df$N == 1792], med_df$power[med_df$N == 2520]))
+# smallest N (on the grid) where BOTH outcomes' interaction clears .85
+both <- est_df %>% filter(which == "interaction") %>%
+  group_by(N) %>% summarise(min_pow = min(power), .groups = "drop") %>%
+  filter(min_pow >= .85) %>% arrange(N)
+if (nrow(both))
+  cat(sprintf("\nSmallest grid N with BOTH interactions >= .85: N=%d (min power %.2f).\n",
+              both$N[1], both$min_pow[1]))
+cat("N must be a multiple of 56 (participants needed for every stimulus to appear once as original and once as rewrite); 2520 = 56 x 45, 1792 = 56 x 32.\n")
+```

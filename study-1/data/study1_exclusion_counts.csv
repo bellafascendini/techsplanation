@@ -1,0 +1,9 @@
+study,domain,recruited,retained,excluded,failed_attention,too_fast,zero_variance,attention_and_too_fast
+Study 0,moral,29,24,5,,,,
+Study 0,medical,26,24,2,,,,
+Study 0,financial,28,24,4,,,,
+Study 0,legal,28,24,4,,,,
+Study 1,moral,266,240,26,26,1,0,1
+Study 1,medical,259,240,19,18,1,0,0
+Study 1,financial,262,241,21,19,2,0,0
+Study 1,legal,261,241,20,16,3,1,0

@@ -1,0 +1,831 @@
+---
+title: "Study 1 Power Analysis"
+author: "Bella Fascendini"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_depth: '2'
+    df_print: paged
+  pdf_document:
+    latex_engine: xelatex
+    toc: true
+    toc_depth: 2
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE, cache = FALSE)
+set.seed(42)
+```
+
+```{r packages}
+library(tidyverse)
+library(lme4)
+library(lmerTest)
+library(emmeans)
+library(parallel)
+library(knitr)
+```
+
+## Overview
+
+Simulation-based power analysis for the preregistered confirmatory tests of
+Study 1. With `RUN_SIMULATION <- FALSE`, the report uses the saved results of
+the simulations (`study1_power_*.csv`; 1,000 simulated datasets per setting).
+
+### Primary confirmatory tests (5)
+
+**Main-effect tests (3)** — for each primary construct, the marginal
+LLM-vs-ORIGINAL contrast (averaged across domains) from the per-construct
+model with all 3 source levels:
+
+```
+construct_composite ~ source * domain + (1 | participant_id) + (source | stimulus_id)
+```
+
+with fallback to `(1 | participant_id) + (1 | stimulus_id)` if the maximal model
+is singular or fails to converge. Domain is sum-to-zero coded so that source
+main effects represent the average source effect across domains.
+
+1. Fluency
+2. Objectivity
+3. Deference
+
+**Mediation tests (2).** Restricted to ORIGINAL and
+LLM_REWRITE rows only. Domain enters additively (not as a moderator); the
+indirect effect is averaged across domains.
+
+- M1: `fluency     ~ source + domain + (1 | pid) + (source | sid)`
+- M2: `objectivity ~ source + domain + (1 | pid) + (source | sid)`
+- Y:  `deference   ~ fluency + objectivity + source + domain + (1 | pid) + (source | sid)`
+
+4. Indirect effect via fluency:     `a1 × b1`
+5. Indirect effect via objectivity: `a2 × b2`
+
+All mediation tests use Monte Carlo CI: `(b1, b2)` are drawn jointly
+from the multivariate normal defined by the Y model's covariance
+matrix (preserving Cov(b1, b2)); `a1` and `a2` are drawn marginally
+from their respective `emmeans` SEs, treated as independent of `(b1,
+b2)` because they come from separate models (Preacher & Selig, 2012).
+We compute `a1 × b1` and `a2 × b2` from these draws and check whether
+the 95% percentile CI excludes zero.
+
+### Design parameters
+
+```{r config}
+DOMAINS           <- c("moral", "medical", "financial", "legal")
+SOURCE_LEVELS     <- c("ORIGINAL", "LLM_REWRITE", "HUMAN_REWRITE")
+N_DOMAINS         <- length(DOMAINS)        # 4
+N_STIM_PER_DOMAIN <- 24                     # 24 unique topics per domain
+N_STIM_TOTAL      <- N_STIM_PER_DOMAIN * N_DOMAINS  # 96 unique topics
+
+n_total_grid <- c(100, 200, 300, 400, 600, 800, 960, 1000, 1200, 1600, 2000)
+
+# TRUE reruns the simulations; FALSE reads the saved results
+RUN_SIMULATION <- FALSE
+
+# Cores for the simulations: the Slurm allocation on a cluster, otherwise local
+slurm_cpus <- as.integer(Sys.getenv("SLURM_CPUS_PER_TASK", unset = "0"))
+n_cores    <- if (slurm_cpus > 0L) {
+  slurm_cpus
+} else {
+  max(1L, parallel::detectCores() - 1L)
+}
+
+ctrl <- lmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 2e5))
+```
+
+---
+
+## 1. Pilot effect-size and variance-component extraction
+
+Effects and variance components come from two pilot studies combined (N = 72),
+which had the same design and stimuli. The maximal model
+(`(source | stimulus_id)`) was singular for every construct, so all pilot fits
+use intercept-only random effects.
+
+```{r load-pilot-data}
+# The pilot data are not included in this repository.
+df <- read_csv("study1_pilot_ratings.csv") %>%
+  rename(source = condition) %>%
+  mutate(
+    source = factor(source, levels = SOURCE_LEVELS),
+    domain = factor(domain, levels = DOMAINS)
+  )
+
+composites <- df %>%
+  group_by(participant_id, stimulus_id, source, domain, construct) %>%
+  summarise(score = mean(value, na.rm = TRUE), .groups = "drop")
+
+# Wide format for the Y (deference) model — needs fluency and objectivity
+# alongside deference for the same row
+composites_wide <- composites %>%
+  filter(construct %in% c("fluency", "objectivity", "deference")) %>%
+  pivot_wider(names_from = construct, values_from = score) %>%
+  drop_na(fluency, objectivity, deference)
+
+cat("Pilot data summary:\n")
+df %>% distinct(pilot, participant_id) %>% count(pilot) %>% kable()
+cat("Composites by construct:\n")
+composites %>% count(construct) %>% kable()
+```
+
+```{r fit-pilot-models}
+fluency_d     <- composites %>% filter(construct == "fluency")
+objectivity_d <- composites %>% filter(construct == "objectivity")
+
+# M1: source × domain on fluency
+m1_pilot <- lmer(score ~ source * domain + (1|participant_id) + (1|stimulus_id),
+                 data = fluency_d, REML = FALSE, control = ctrl)
+
+# M2: source × domain on objectivity
+m2_pilot <- lmer(score ~ source * domain + (1|participant_id) + (1|stimulus_id),
+                 data = objectivity_d, REML = FALSE, control = ctrl)
+
+# Y: deference on source × domain + fluency + objectivity (parallel mediator Y model)
+y_pilot <- lmer(deference ~ source * domain + fluency + objectivity
+                          + (1|participant_id) + (1|stimulus_id),
+                data = composites_wide, REML = FALSE, control = ctrl)
+
+# Deference main-effect pilot model (matches the planned primary main-effect
+# structure: source * domain, no mediator covariates). Used to extract the
+# LLM-vs-ORIGINAL pilot effect for the deference power simulation.
+deference_d <- composites %>% filter(construct == "deference")
+m_def_pilot <- lmer(score ~ source * domain + (1|participant_id) + (1|stimulus_id),
+                    data = deference_d, REML = FALSE, control = ctrl)
+```
+
+```{r extract-pilot-params}
+# ---- Path-a effects via emmeans ----
+
+# Marginal a1 (averaged across domains): ORIGINAL - LLM_REWRITE on fluency
+m1_emm_marg <- emmeans(m1_pilot, ~ source)
+m1_con_marg <- as.data.frame(summary(contrast(m1_emm_marg,
+                                              method = "pairwise", adjust = "none")))
+a1_marginal <- abs(m1_con_marg$estimate[m1_con_marg$contrast == "ORIGINAL - LLM_REWRITE"])
+
+# Per-domain a1: ORIGINAL - LLM_REWRITE on fluency at each domain
+m1_emm_byd <- emmeans(m1_pilot, ~ source | domain)
+m1_con_byd <- as.data.frame(summary(contrast(m1_emm_byd,
+                                             method = "pairwise", adjust = "none"))) %>%
+  filter(contrast == "ORIGINAL - LLM_REWRITE") %>%
+  mutate(a1 = -estimate) %>%   # sign reversed, so positive values mean higher ratings for LLM rewrites
+  select(domain, a1)
+
+a1_per_domain <- setNames(m1_con_byd$a1, m1_con_byd$domain)
+
+# Marginal a2 and per-domain a2 (objectivity)
+m2_emm_marg <- emmeans(m2_pilot, ~ source)
+m2_con_marg <- as.data.frame(summary(contrast(m2_emm_marg,
+                                              method = "pairwise", adjust = "none")))
+a2_marginal <- abs(m2_con_marg$estimate[m2_con_marg$contrast == "ORIGINAL - LLM_REWRITE"])
+
+m2_emm_byd <- emmeans(m2_pilot, ~ source | domain)
+m2_con_byd <- as.data.frame(summary(contrast(m2_emm_byd,
+                                             method = "pairwise", adjust = "none"))) %>%
+  filter(contrast == "ORIGINAL - LLM_REWRITE") %>%
+  mutate(a2 = -estimate) %>%
+  select(domain, a2)
+
+a2_per_domain <- setNames(m2_con_byd$a2, m2_con_byd$domain)
+
+# Marginal deference effect (LLM - ORIGINAL) from source*domain model.
+# Used as the data-generating effect for the deference main-effect power
+# simulation (parallel to a1_marginal / a2_marginal for fluency / objectivity).
+m_def_emm_marg <- emmeans(m_def_pilot, ~ source)
+m_def_con_marg <- as.data.frame(summary(contrast(m_def_emm_marg,
+                                                 method = "pairwise", adjust = "none")))
+def_marginal <- abs(m_def_con_marg$estimate[m_def_con_marg$contrast == "ORIGINAL - LLM_REWRITE"])
+
+m_def_emm_byd <- emmeans(m_def_pilot, ~ source | domain)
+m_def_con_byd <- as.data.frame(summary(contrast(m_def_emm_byd,
+                                                method = "pairwise", adjust = "none"))) %>%
+  filter(contrast == "ORIGINAL - LLM_REWRITE") %>%
+  mutate(def_eff = -estimate) %>%
+  select(domain, def_eff)
+
+def_per_domain <- setNames(m_def_con_byd$def_eff, m_def_con_byd$domain)
+
+# ---- Path-b effects (slopes on mediators in Y model) ----
+b1 <- fixef(y_pilot)["fluency"]
+b2 <- fixef(y_pilot)["objectivity"]
+
+# ---- Variance components for each construct ----
+extract_vc <- function(model) {
+  vc <- as.data.frame(VarCorr(model))
+  list(
+    sd_pid   = vc$sdcor[vc$grp == "participant_id"],
+    sd_stim  = vc$sdcor[vc$grp == "stimulus_id"],
+    sd_resid = vc$sdcor[vc$grp == "Residual"]
+  )
+}
+
+vc_flu <- extract_vc(m1_pilot)
+vc_obj <- extract_vc(m2_pilot)
+# vc_def_main: variance components from the deference main-effect model.
+#   Used in Section 3, where deference is simulated directly.
+# vc_def: variance components from the model of deference that includes fluency
+#   and objectivity. Used in Section 4 (mediation).
+vc_def_main <- extract_vc(m_def_pilot)
+vc_def      <- extract_vc(y_pilot)
+
+# ---- Mean score of each construct, used as the baseline in the simulations ----
+mu_flu <- mean(fluency_d$score, na.rm = TRUE)
+mu_obj <- mean(objectivity_d$score, na.rm = TRUE)
+mu_def <- mean(composites_wide$deference, na.rm = TRUE)
+
+cat("\n--- Path-a effects ---\n")
+cat("a1 marginal (source -> fluency):    ", round(a1_marginal, 3), "\n")
+cat("a1 per domain:                      ", paste(round(a1_per_domain, 2), collapse = ", "),
+    " (", paste(names(a1_per_domain), collapse = ", "), ")\n")
+cat("a2 marginal (source -> objectivity):", round(a2_marginal, 3), "\n")
+cat("a2 per domain:                      ", paste(round(a2_per_domain, 2), collapse = ", "),
+    " (", paste(names(a2_per_domain), collapse = ", "), ")\n")
+cat("def marginal (source -> deference): ", round(def_marginal, 3), "\n")
+cat("def per domain:                     ", paste(round(def_per_domain, 2), collapse = ", "),
+    " (", paste(names(def_per_domain), collapse = ", "), ")\n")
+
+cat("\n--- Path-b effects ---\n")
+cat("b1 (fluency -> deference):    ", round(b1, 3), "\n")
+cat("b2 (objectivity -> deference):", round(b2, 3), "\n")
+
+cat("\n--- Variance components (pilot) ---\n")
+print(tibble(
+  construct = c("fluency", "objectivity", "deference"),
+  sd_pid    = c(vc_flu$sd_pid,   vc_obj$sd_pid,   vc_def$sd_pid),
+  sd_stim   = c(vc_flu$sd_stim,  vc_obj$sd_stim,  vc_def$sd_stim),
+  sd_resid  = c(vc_flu$sd_resid, vc_obj$sd_resid, vc_def$sd_resid)
+) %>% mutate(across(where(is.numeric), ~ round(.x, 3))))
+```
+
+---
+
+## 2. Simulated design
+
+The main-effect and mediation simulations use the same counterbalanced design.
+
+```{r design-builder}
+build_design <- function(n_total) {
+  n_per_dom <- n_total %/% N_DOMAINS
+
+  # Participant indexing: domain × within-domain index
+  d_idx <- rep(seq_len(N_DOMAINS), each = n_per_dom)
+  i_idx <- rep(seq_len(n_per_dom), times = N_DOMAINS)
+  pid   <- (d_idx - 1L) * n_per_dom + i_idx
+  dom_off <- (d_idx - 1L) * N_STIM_PER_DOMAIN
+
+  # Each participant sees 3 distinct topics from their domain (one per source).
+  # Offsets 0, 8, 16 ensure each topic × source cell is seen by about n_per_dom/24 participants.
+  topic_orig  <- (i_idx - 1L) %% N_STIM_PER_DOMAIN
+  topic_llm   <- (i_idx - 1L + 8L)  %% N_STIM_PER_DOMAIN
+  topic_human <- (i_idx - 1L + 16L) %% N_STIM_PER_DOMAIN
+
+  tibble(
+    participant_id = rep(pid, 3),
+    domain         = factor(rep(d_idx, 3), levels = seq_len(N_DOMAINS),
+                            labels = DOMAINS),
+    stimulus_id    = c(dom_off + topic_orig  + 1L,
+                       dom_off + topic_llm   + 1L,
+                       dom_off + topic_human + 1L),
+    source_num     = rep(c(0L, 1L, 2L), each = n_total)
+  ) %>%
+    mutate(source = factor(case_when(
+      source_num == 0L ~ "ORIGINAL",
+      source_num == 1L ~ "LLM_REWRITE",
+      TRUE             ~ "HUMAN_REWRITE"
+    ), levels = SOURCE_LEVELS))
+}
+```
+
+---
+
+## 3. Power for main effects
+
+Each simulated dataset contains the three primary outcomes (fluency,
+objectivity, deference), with independent random effects and residuals for
+each. The p values of the three LLM-vs-ORIGINAL contrasts are Holm-corrected,
+as preregistered.
+
+The simulated data include the human rewrites, so the fitted models have all
+three levels of source. The HUMAN-vs-ORIGINAL contrast is a secondary
+comparison and is not reported here.
+
+Random effects for each construct (the first structure that can be fitted is used):
+  1. `(source | stimulus_id)`        — maximal
+  2. `(source || stimulus_id)`       — zero-correlation (intermediate)
+  3. `(1 | stimulus_id)`             — intercept-only
+
+`(1 | participant_id)` is included in every model.
+
+```{r simulate-main-power-fn}
+# Fit the main-effect model for one construct, simplifying the random effects if needed.
+fit_main_model <- function(data) {
+  m <- tryCatch(suppressWarnings(suppressMessages(
+    lmer(score ~ source * domain + (1|participant_id) + (source|stimulus_id),
+         data = data, REML = TRUE, control = ctrl)
+  )), error = function(e) NULL)
+  if (is.null(m) || isSingular(m)) {
+    m <- tryCatch(suppressWarnings(suppressMessages(
+      lmer(score ~ source * domain + (1|participant_id) + (source||stimulus_id),
+           data = data, REML = TRUE, control = ctrl)
+    )), error = function(e) NULL)
+  }
+  if (is.null(m) || isSingular(m)) {
+    m <- tryCatch(suppressWarnings(suppressMessages(
+      lmer(score ~ source * domain + (1|participant_id) + (1|stimulus_id),
+           data = data, REML = TRUE, control = ctrl)
+    )), error = function(e) NULL)
+  }
+  m
+}
+
+# Extract the marginal LLM-vs-ORIGINAL p-value for one fitted model
+extract_llm_p <- function(model) {
+  if (is.null(model)) return(NA_real_)
+  con <- tryCatch(suppressMessages(as.data.frame(summary(contrast(
+    emmeans(model, ~ source), method = "pairwise", adjust = "none"
+  )))), error = function(e) NULL)
+  if (is.null(con)) return(NA_real_)
+  p <- con$p.value[con$contrast == "ORIGINAL - LLM_REWRITE"]
+  if (length(p) != 1) NA_real_ else p
+}
+
+# Simulate fluency, objectivity, and deference for one dataset, fit each model, and
+# return whether each LLM-vs-ORIGINAL contrast is significant after Holm correction.
+simulate_main_power_holm <- function(n_total, specs) {
+  sim <- build_design(n_total)
+  contrasts(sim$domain) <- contr.sum(N_DOMAINS)
+
+  # Simulate each construct with its own effect size and variance components.
+  # Random effects are independent across constructs, because each construct
+  # has its own model.
+  dvs <- lapply(specs, function(sp) {
+    pid_re  <- rnorm(n_total,      0, sp$vc$sd_pid)
+    stim_re <- rnorm(N_STIM_TOTAL, 0, sp$vc$sd_stim)
+    beta_val <- with(sim, ifelse(source_num == 1L, sp$beta,
+                          ifelse(source_num == 2L, sp$beta_human, 0)))
+    sp$mu + beta_val +
+      pid_re[sim$participant_id] + stim_re[sim$stimulus_id] +
+      rnorm(nrow(sim), 0, sp$vc$sd_resid)
+  })
+  names(dvs) <- vapply(specs, function(sp) sp$label, character(1))
+
+  # Fit one model per construct and pull the LLM-vs-ORIGINAL p-value
+  p_vals <- vapply(names(dvs), function(lab) {
+    d <- sim
+    d$score <- dvs[[lab]]
+    extract_llm_p(fit_main_model(d))
+  }, numeric(1))
+
+  # Holm-Bonferroni across the 3 primary DVs (as preregistered)
+  if (any(is.na(p_vals))) {
+    return(setNames(rep(NA_integer_, length(p_vals)), names(p_vals)))
+  }
+  p_adj <- p.adjust(p_vals, method = "holm")
+  setNames(as.integer(p_adj < 0.05), names(p_vals))
+}
+```
+
+```{r run-main-power, cache = FALSE}
+n_sims_main  <- 1000
+
+# Effect sizes are the marginal LLM-vs-ORIGINAL contrasts from the pilot models.
+# The human-rewrite effect is set equal to the LLM-rewrite effect, which does not
+# affect the power of the LLM-vs-ORIGINAL contrast.
+main_specs <- list(
+  list(label = "Fluency",     beta = a1_marginal,  beta_human = a1_marginal,
+       vc = vc_flu, mu = mu_flu),
+  list(label = "Objectivity", beta = a2_marginal,  beta_human = a2_marginal,
+       vc = vc_obj, mu = mu_obj),
+  list(label = "Deference",   beta = def_marginal, beta_human = def_marginal,
+       vc = vc_def_main, mu = mu_def)
+)
+
+if (RUN_SIMULATION) {
+  main_power_results <- map_dfr(n_total_grid, function(n_total) {
+    res_mat <- do.call(rbind, parallel::mclapply(seq_len(n_sims_main), function(i) {
+      simulate_main_power_holm(n_total, specs = main_specs)
+    }, mc.cores = n_cores))
+
+    # One row per construct; each column is significance after Holm
+    map_dfr(seq_along(main_specs), function(j) {
+      vals  <- res_mat[, j]
+      vals  <- vals[!is.na(vals)]
+      pw    <- mean(vals)
+      n_eff <- length(vals)
+      tibble(
+        construct      = main_specs[[j]]$label,
+        n_participants = n_total,
+        power          = pw,
+        ci_lo          = max(0, pw - 1.96 * sqrt(pw * (1 - pw) / n_eff)),
+        ci_hi          = min(1, pw + 1.96 * sqrt(pw * (1 - pw) / n_eff))
+      )
+    })
+  })
+  write_csv(main_power_results, "study1_power_main.csv")
+} else {
+  main_power_results <- read_csv("study1_power_main.csv", show_col_types = FALSE)
+}
+
+main_power_results %>%
+  mutate(across(c(power, ci_lo, ci_hi), ~ round(.x, 3))) %>%
+  kable(caption = "Power for marginal LLM vs ORIGINAL contrast (3 primary DVs), Holm-adjusted across DVs.")
+```
+
+```{r main-power-plot, fig.width=10, fig.height=6}
+ggplot(main_power_results,
+       aes(x = n_participants, y = power, color = construct, fill = construct)) +
+  geom_hline(yintercept = 0.80, linetype = "dashed", color = "gray40") +
+  geom_ribbon(aes(ymin = ci_lo, ymax = ci_hi), alpha = 0.12, color = NA) +
+  geom_line(linewidth = 1.1) +
+  geom_point(size = 2.5) +
+  scale_y_continuous(limits = c(0, 1), labels = scales::percent) +
+  scale_x_continuous(breaks = n_total_grid) +
+  labs(title    = "Main-effect power (marginal LLM − ORIGINAL) — 3 primary DVs",
+       subtitle = "Holm-adjusted across DVs; dashed line = 80% threshold",
+       x = "Total N (split evenly across 4 domains)",
+       y = "Power", color = NULL, fill = NULL) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "bottom")
+```
+
+---
+
+## 4. Power for mediation
+
+Indirect effect of LLM-rewrite vs. Original on deference,
+through fluency and through objectivity, averaged across domains.
+
+Each simulated dataset:
+
+1. Generate fluency from `a1[domain] × source` (the effect in
+   each domain is taken from the pilot data).
+2. Generate objectivity from `a2[domain] × source`.
+3. Generate deference as `b1 × fluency + b2 × objectivity + noise`
+   (no direct effect of rewriting).
+4. **Restrict to ORIGINAL + LLM_REWRITE rows only** (as preregistered).
+5. Fit M1, M2, Y with **additive** `source + domain` and the
+   random-effects fallback described above.
+6. Compute the 2 indirect effects via emmeans + Monte Carlo CI.
+
+The simulated effects differ across domains, as in the pilot data, but the fitted
+models are additive, as preregistered.
+
+```{r simulate-primary-mediation-fn}
+simulate_primary_mediation <- function(n_total,
+                                        a1_per_dom, a2_per_dom,
+                                        b1_true, b2_true,
+                                        vc_flu, vc_obj, vc_def,
+                                        mu_flu = 60, mu_obj = 60, mu_def = 55,
+                                        n_mc = 5000) {
+  sim <- build_design(n_total)
+
+  # Sum-to-zero domain coding (source effects are averages
+  # across domains)
+  contrasts(sim$domain) <- contr.sum(N_DOMAINS)
+
+  # Random effects (independent across constructs — simplification)
+  pid_re_flu  <- rnorm(n_total,      0, vc_flu$sd_pid)
+  stim_re_flu <- rnorm(N_STIM_TOTAL, 0, vc_flu$sd_stim)
+  pid_re_obj  <- rnorm(n_total,      0, vc_obj$sd_pid)
+  stim_re_obj <- rnorm(N_STIM_TOTAL, 0, vc_obj$sd_stim)
+  pid_re_def  <- rnorm(n_total,      0, vc_def$sd_pid)
+  stim_re_def <- rnorm(N_STIM_TOTAL, 0, vc_def$sd_stim)
+
+  sim <- sim %>%
+    mutate(
+      dom_str = as.character(domain),
+      a1_eff = case_when(
+        source_num == 1L ~ a1_per_dom[dom_str],     # LLM
+        source_num == 2L ~ a1_per_dom[dom_str],     # human rewrites: same effect as LLM rewrites
+        TRUE             ~ 0
+      ),
+      a2_eff = case_when(
+        source_num == 1L ~ a2_per_dom[dom_str],
+        source_num == 2L ~ a2_per_dom[dom_str],
+        TRUE             ~ 0
+      ),
+      fluency = mu_flu + a1_eff +
+                pid_re_flu[participant_id] + stim_re_flu[stimulus_id] +
+                rnorm(n(), 0, vc_flu$sd_resid),
+      objectivity = mu_obj + a2_eff +
+                    pid_re_obj[participant_id] + stim_re_obj[stimulus_id] +
+                    rnorm(n(), 0, vc_obj$sd_resid),
+      deference = mu_def +
+                  b1_true * (fluency - mu_flu) +
+                  b2_true * (objectivity - mu_obj) +
+                  pid_re_def[participant_id] + stim_re_def[stimulus_id] +
+                  rnorm(n(), 0, vc_def$sd_resid)
+    ) %>%
+    # The preregistered mediation uses ORIGINAL and LLM_REWRITE only
+    filter(source %in% c("ORIGINAL", "LLM_REWRITE")) %>%
+    mutate(source = droplevels(source))
+
+  # Random effects for each model (the first structure that can be fitted is used):
+  #   1. (source | stimulus_id)  — maximal
+  #   2. (source || stimulus_id) — zero-correlation (intermediate)
+  #   3. (1 | stimulus_id)       — intercept-only
+  fit_model <- function(formula_max, formula_zc, formula_fb, data) {
+    m <- tryCatch(suppressWarnings(suppressMessages(
+      lmer(formula_max, data = data, REML = TRUE, control = ctrl)
+    )), error = function(e) NULL)
+    if (is.null(m) || isSingular(m)) {
+      m <- tryCatch(suppressWarnings(suppressMessages(
+        lmer(formula_zc, data = data, REML = TRUE, control = ctrl)
+      )), error = function(e) NULL)
+    }
+    if (is.null(m) || isSingular(m)) {
+      m <- tryCatch(suppressWarnings(suppressMessages(
+        lmer(formula_fb, data = data, REML = TRUE, control = ctrl)
+      )), error = function(e) NULL)
+    }
+    m
+  }
+
+  result <- tryCatch({
+    # additive source + domain, as preregistered
+    m1_fit <- fit_model(
+      fluency ~ source + domain + (1|participant_id) + (source|stimulus_id),
+      fluency ~ source + domain + (1|participant_id) + (source||stimulus_id),
+      fluency ~ source + domain + (1|participant_id) + (1|stimulus_id),
+      sim
+    )
+    m2_fit <- fit_model(
+      objectivity ~ source + domain + (1|participant_id) + (source|stimulus_id),
+      objectivity ~ source + domain + (1|participant_id) + (source||stimulus_id),
+      objectivity ~ source + domain + (1|participant_id) + (1|stimulus_id),
+      sim
+    )
+    y_fit  <- fit_model(
+      deference ~ fluency + objectivity + source + domain +
+                  (1|participant_id) + (source|stimulus_id),
+      deference ~ fluency + objectivity + source + domain +
+                  (1|participant_id) + (source||stimulus_id),
+      deference ~ fluency + objectivity + source + domain +
+                  (1|participant_id) + (1|stimulus_id),
+      sim
+    )
+
+    # ---- b paths: fluency and objectivity to deference ----
+    # b1 and b2 come from the same model, so they are drawn together using their
+    # estimated covariance.
+    b_idx   <- c("fluency", "objectivity")
+    b_mean  <- fixef(y_fit)[b_idx]
+    # mvrnorm needs an ordinary matrix
+    b_vcov  <- as.matrix(vcov(y_fit)[b_idx, b_idx])
+
+    # ---- a paths: LLM rewriting to fluency and objectivity ----
+    # a1 and a2 come from separate models, so they are drawn independently
+    # (Preacher & Selig, 2012).
+    extract_a <- function(model) {
+      con <- as.data.frame(summary(contrast(
+        emmeans(model, ~ source), method = "pairwise", adjust = "none"
+      )))
+      row <- con[con$contrast == "ORIGINAL - LLM_REWRITE", ]
+      list(estimate = -row$estimate, SE = row$SE)  # sign reversed, so positive values mean higher ratings for LLM rewrites
+    }
+
+    a1 <- extract_a(m1_fit)
+    a2 <- extract_a(m2_fit)
+
+    # ---- Monte Carlo draws ----
+    b_draws  <- MASS::mvrnorm(n_mc, mu = b_mean, Sigma = b_vcov)
+    a1_draws <- rnorm(n_mc, a1$estimate, a1$SE)
+    a2_draws <- rnorm(n_mc, a2$estimate, a2$SE)
+
+    # ---- Does each 95% Monte Carlo CI exclude zero? ----
+    test_indirect_fl  <- {
+      d  <- a1_draws * b_draws[, "fluency"]
+      ci <- quantile(d, c(0.025, 0.975))
+      as.integer(ci[1] > 0 | ci[2] < 0)
+    }
+    test_indirect_obj <- {
+      d  <- a2_draws * b_draws[, "objectivity"]
+      ci <- quantile(d, c(0.025, 0.975))
+      as.integer(ci[1] > 0 | ci[2] < 0)
+    }
+
+    c(test_indirect_fl, test_indirect_obj)
+  }, error = function(e) c(NA_integer_, NA_integer_))
+
+  result
+}
+```
+
+```{r run-primary-mediation-power, cache = FALSE}
+n_sims_med <- 1000
+
+if (RUN_SIMULATION) {
+  med_power_results <- map_dfr(n_total_grid, function(n_total) {
+    res_mat <- do.call(rbind, parallel::mclapply(seq_len(n_sims_med), function(i) {
+      simulate_primary_mediation(
+        n_total = n_total,
+        a1_per_dom = a1_per_domain, a2_per_dom = a2_per_domain,
+        b1_true = b1, b2_true = b2,
+        vc_flu = vc_flu, vc_obj = vc_obj, vc_def = vc_def,
+        mu_flu = mu_flu, mu_obj = mu_obj, mu_def = mu_def
+      )
+    }, mc.cores = n_cores))
+
+    test_labels <- c("indirect_fluency", "indirect_objectivity")
+    map_dfr(seq_along(test_labels), function(j) {
+      vals <- res_mat[, j]
+      vals <- vals[!is.na(vals)]
+      pw <- mean(vals)
+      n_eff <- length(vals)
+      tibble(
+        n_participants = n_total,
+        test = test_labels[j],
+        power = pw,
+        ci_lo = max(0, pw - 1.96 * sqrt(pw * (1 - pw) / n_eff)),
+        ci_hi = min(1, pw + 1.96 * sqrt(pw * (1 - pw) / n_eff))
+      )
+    })
+  })
+  write_csv(med_power_results, "study1_power_mediation.csv")
+} else {
+  med_power_results <- read_csv("study1_power_mediation.csv", show_col_types = FALSE)
+}
+
+med_power_results %>%
+  mutate(across(c(power, ci_lo, ci_hi), ~ round(.x, 3))) %>%
+  kable(caption = "Power for the 2 primary indirect effects (LLM vs. Original through fluency, through objectivity).")
+```
+
+```{r primary-mediation-plot, fig.width=10, fig.height=6}
+test_labeller <- c(
+  indirect_fluency     = "Indirect via fluency",
+  indirect_objectivity = "Indirect via objectivity"
+)
+
+med_power_results %>%
+  mutate(test = factor(test_labeller[test], levels = unname(test_labeller))) %>%
+  ggplot(aes(x = n_participants, y = power, color = test, fill = test)) +
+  geom_hline(yintercept = 0.80, linetype = "dashed", color = "gray40") +
+  geom_ribbon(aes(ymin = ci_lo, ymax = ci_hi), alpha = 0.12, color = NA) +
+  geom_line(linewidth = 1.1) +
+  geom_point(size = 2.5) +
+  scale_y_continuous(limits = c(0, 1), labels = scales::percent) +
+  scale_x_continuous(breaks = n_total_grid) +
+  labs(title    = "Power for the indirect effects",
+       subtitle = "Dashed line = 80% threshold",
+       x = "Total N (split evenly across 4 domains)",
+       y = "Power", color = NULL, fill = NULL) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "bottom")
+```
+
+---
+
+## 5. Sensitivity analysis: power at smaller-than-pilot effect sizes
+
+The pilot effects (N=72) may overestimate population-level effects, since
+small samples tend to produce inflated point estimates conditional on
+detection (Lakens, 2022). To assess whether N=960 remains adequately powered if true
+effects are smaller than the pilot estimates, we re-run the main-effect
+power simulation at the planned N=960 across a grid of effect-size
+multipliers applied to all three primary DVs simultaneously:
+
+- 100% of pilot effects (the headline analysis above)
+- 75% of pilot
+- 50% of pilot
+- 25% of pilot
+- A smallest-effect-of-interest (SESOI) floor
+
+The SESOI is set to 2 points on the 0–100 composite scale — roughly the
+smallest LLM-rewriting effect that would be substantively meaningful
+given the scale resolution.
+
+Everything else about the simulation stays the same.
+
+```{r sensitivity-config}
+SESOI_POINTS <- 2.0   # smallest effect of interest on the 0-100 composite scale
+N_SENSITIVITY <- 960  # planned sample size
+
+multiplier_grid <- c(1.00, 0.75, 0.50, 0.25)
+
+# Effect sizes for each scenario
+build_scaled_specs <- function(mult) {
+  list(
+    list(label = "Fluency",     beta = a1_marginal  * mult,
+         beta_human = a1_marginal  * mult,
+         vc = vc_flu, mu = mu_flu),
+    list(label = "Objectivity", beta = a2_marginal  * mult,
+         beta_human = a2_marginal  * mult,
+         vc = vc_obj, mu = mu_obj),
+    list(label = "Deference",   beta = def_marginal * mult,
+         beta_human = def_marginal * mult,
+         vc = vc_def_main, mu = mu_def)
+  )
+}
+
+build_sesoi_specs <- function() {
+  list(
+    list(label = "Fluency",     beta = SESOI_POINTS, beta_human = SESOI_POINTS,
+         vc = vc_flu, mu = mu_flu),
+    list(label = "Objectivity", beta = SESOI_POINTS, beta_human = SESOI_POINTS,
+         vc = vc_obj, mu = mu_obj),
+    list(label = "Deference",   beta = SESOI_POINTS, beta_human = SESOI_POINTS,
+         vc = vc_def_main, mu = mu_def)
+  )
+}
+```
+
+```{r run-sensitivity, cache = FALSE}
+n_sims_sens <- 1000
+
+if (RUN_SIMULATION) {
+  # Scenarios based on the pilot effects
+  sens_mult_results <- map_dfr(multiplier_grid, function(mult) {
+    specs <- build_scaled_specs(mult)
+    res_mat <- do.call(rbind, parallel::mclapply(seq_len(n_sims_sens), function(i) {
+      simulate_main_power_holm(N_SENSITIVITY, specs = specs)
+    }, mc.cores = n_cores))
+
+    map_dfr(seq_along(specs), function(j) {
+      vals  <- res_mat[, j]
+      vals  <- vals[!is.na(vals)]
+      pw    <- mean(vals)
+      n_eff <- length(vals)
+      tibble(
+        scenario       = paste0(scales::percent(mult, accuracy = 1), " of pilot"),
+        mult_for_sort  = mult,
+        construct      = specs[[j]]$label,
+        effect_size    = round(specs[[j]]$beta, 3),
+        n_participants = N_SENSITIVITY,
+        power          = pw,
+        ci_lo          = max(0, pw - 1.96 * sqrt(pw * (1 - pw) / n_eff)),
+        ci_hi          = min(1, pw + 1.96 * sqrt(pw * (1 - pw) / n_eff))
+      )
+    })
+  })
+
+  # SESOI scenario
+  sesoi_specs <- build_sesoi_specs()
+  sens_sesoi_mat <- do.call(rbind, parallel::mclapply(seq_len(n_sims_sens), function(i) {
+    simulate_main_power_holm(N_SENSITIVITY, specs = sesoi_specs)
+  }, mc.cores = n_cores))
+
+  sens_sesoi_results <- map_dfr(seq_along(sesoi_specs), function(j) {
+    vals  <- sens_sesoi_mat[, j]
+    vals  <- vals[!is.na(vals)]
+    pw    <- mean(vals)
+    n_eff <- length(vals)
+    tibble(
+      scenario       = paste0("SESOI (", SESOI_POINTS, " pts)"),
+      mult_for_sort  = -1,  # last in the table
+      construct      = sesoi_specs[[j]]$label,
+      effect_size    = SESOI_POINTS,
+      n_participants = N_SENSITIVITY,
+      power          = pw,
+      ci_lo          = max(0, pw - 1.96 * sqrt(pw * (1 - pw) / n_eff)),
+      ci_hi          = min(1, pw + 1.96 * sqrt(pw * (1 - pw) / n_eff))
+    )
+  })
+
+  sensitivity_results <- bind_rows(sens_mult_results, sens_sesoi_results) %>%
+    arrange(desc(mult_for_sort), construct) %>%
+    select(-mult_for_sort)
+  write_csv(sensitivity_results, "study1_power_sensitivity.csv")
+} else {
+  sensitivity_results <- read_csv("study1_power_sensitivity.csv", show_col_types = FALSE)
+}
+
+sensitivity_results %>%
+  mutate(across(c(power, ci_lo, ci_hi), ~ round(.x, 3))) %>%
+  kable(caption = sprintf(
+    "Sensitivity analysis: power at N=%d across reduced effect sizes. Holm-adjusted across DVs.",
+    N_SENSITIVITY
+  ))
+```
+
+```{r sensitivity-plot, fig.width=10, fig.height=6}
+sensitivity_results %>%
+  mutate(scenario = factor(scenario,
+                           levels = c("100% of pilot", "75% of pilot",
+                                      "50% of pilot", "25% of pilot",
+                                      paste0("SESOI (", SESOI_POINTS, " pts)")))) %>%
+  ggplot(aes(x = scenario, y = power, color = construct, group = construct)) +
+  geom_hline(yintercept = 0.80, linetype = "dashed", color = "gray40") +
+  geom_errorbar(aes(ymin = ci_lo, ymax = ci_hi), width = 0.15,
+                position = position_dodge(width = 0.3)) +
+  geom_line(aes(x = as.numeric(scenario)),
+            position = position_dodge(width = 0.3), linewidth = 0.8) +
+  geom_point(size = 3, position = position_dodge(width = 0.3)) +
+  scale_y_continuous(limits = c(0, 1), labels = scales::percent) +
+  labs(title    = sprintf("Sensitivity panel: power at N=%d under reduced effect sizes",
+                          N_SENSITIVITY),
+       subtitle = "Holm-adjusted across DVs; dashed line = 80% threshold",
+       x = NULL, y = "Power", color = NULL) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "bottom",
+        axis.text.x = element_text(angle = 15, hjust = 1))
+```
+
+---
+
+## Session info
+
+```{r session}
+sessionInfo()
+```

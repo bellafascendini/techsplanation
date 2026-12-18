@@ -1,0 +1,5 @@
+domain,recruited,retained,excluded,failed_attention,too_fast,zero_variance,attention_and_too_fast
+financial,484,448,36,33,4,0,1
+legal,486,449,37,34,5,0,2
+medical,482,448,34,27,4,3,0
+science,478,448,30,26,5,0,1

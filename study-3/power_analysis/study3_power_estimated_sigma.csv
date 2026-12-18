@@ -1,0 +1,15 @@
+N,test,power
+1176,composite_interaction,0.758
+1456,composite_interaction,0.804
+1792,composite_interaction,0.846
+2240,composite_interaction,0.881
+2520,composite_interaction,0.882
+3192,composite_interaction,0.908
+4480,composite_interaction,0.929
+1176,deference_interaction,0.764
+1456,deference_interaction,0.831
+1792,deference_interaction,0.867
+2240,deference_interaction,0.915
+2520,deference_interaction,0.929
+3192,deference_interaction,0.958
+4480,deference_interaction,0.980

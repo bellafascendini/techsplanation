@@ -1,0 +1,32 @@
+# ---- Operating system and editors ----
+.DS_Store
+Thumbs.db
+*~
+.vscode/
+.idea/
+
+# ---- R ----
+.Rhistory
+.RData
+.Rapp.history
+.Rproj.user/
+*.Rproj
+*_cache/
+*_files/
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# ---- LaTeX build files (if you test-compile anything here) ----
+*.aux
+*.log
+*.bbl
+*.blg
+
+# ---- Never commit the withheld stimulus texts or LIWC program files ----
+*stimuli_text*
+*.liwc

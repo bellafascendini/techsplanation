@@ -1,0 +1,626 @@
+---
+title: "Study 2 analysis"
+author: "Bella Fascendini"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+set.seed(42)
+```
+
+```{r packages}
+library(tidyverse)
+library(lme4)
+library(lmerTest)
+library(emmeans)
+library(psych)
+library(knitr)
+```
+
+## Overview
+
+Analyses of Study 2 (preregistration: AsPredicted #292403). Each participant
+rated one explanation: the original or a rewrite by Claude Opus 4.7, GPT-5.5,
+or Gemini 3.1 Pro Preview. The primary outcomes are the composite (mean of the
+18 evaluation items) and deference. The confirmatory tests are the three
+LLM-vs-Original contrasts on both outcomes (§2) and, for each LLM with a
+significant deference effect, mediation of deference by the composite (§3).
+Following the preregistration, each mixed model started with random slopes of source
+for explanations and was simplified only if it was singular or did not converge; the
+models below are the final ones. Each participant rated one explanation, so there are
+no random effects for participants. Monte Carlo confidence intervals use 5,000 draws.
+Sections marked exploratory were not preregistered. The public data contain only
+participants retained after the preregistered exclusions.
+
+---
+
+## 1. Data
+
+```{r load-data}
+participants <- read_csv("../data/study2_data_participants_clean.csv")
+
+ratings <- read_csv("../data/study2_data_long_clean.csv") %>%
+  left_join(participants, by = "participant_id") %>%
+  mutate(source = factor(condition, c("ORIGINAL", "CLAUDE", "GPT", "GEMINI")),
+         domain = factor(domain, c("moral", "medical", "financial", "legal")))
+
+# Average the three items of each measure, then average the six evaluation
+# measures into the composite. One row per participant.
+data <- ratings %>%
+  group_by(participant_id, stimulus_id, source, domain, ai_use, hallucination,
+           hire = consultant_value, ai_rating = ai_attribution_value, construct) %>%
+  summarise(score = mean(value), .groups = "drop") %>%
+  pivot_wider(names_from = construct, values_from = score) %>%
+  mutate(composite = (fluency + competence + truth + understanding + quality + objectivity) / 6)
+
+# Sum-to-zero coding, so that source effects are averaged across domains
+contrasts(data$domain) <- contr.sum(4)
+
+count(data, source)
+count(data, domain)
+```
+
+### Participants and exclusions
+
+Exclusions are for all participants who completed the study; a participant can
+meet more than one exclusion criterion.
+
+```{r participants}
+summary(participants$age)
+sd(participants$age, na.rm = TRUE)
+count(participants, gender)
+
+exclusions <- read_csv("../data/study2_exclusion_counts.csv")
+exclusions %>% summarise(across(recruited:attention_and_too_fast, sum)) %>% kable()
+
+# Do exclusion rates differ across sources or domains?
+by_source <- exclusions %>%
+  group_by(source) %>%
+  summarise(across(recruited:attention_and_too_fast, sum))
+kable(by_source)
+chisq.test(by_source[, c("retained", "excluded")])
+
+by_domain <- exclusions %>%
+  group_by(domain) %>%
+  summarise(across(recruited:attention_and_too_fast, sum))
+kable(by_domain)
+chisq.test(by_domain[, c("retained", "excluded")])
+```
+
+---
+
+## 2. Main effects of source
+
+The models with random slopes for source were singular, so both models have
+random intercepts only.
+
+```{r main-effects}
+ctrl <- lmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 2e5))
+
+m_composite <- lmer(composite ~ source * domain + (1 | stimulus_id), data = data, control = ctrl)
+m_deference <- lmer(deference ~ source * domain + (1 | stimulus_id), data = data, control = ctrl)
+
+# Order of the sources: original, Claude, GPT-5.5, Gemini
+rewrites_vs_originals <- list("Claude - original"  = c(-1, 1, 0, 0),
+                              "GPT-5.5 - original" = c(-1, 0, 1, 0),
+                              "Gemini - original"  = c(-1, 0, 0, 1))
+between_llms <- list("Claude - GPT-5.5" = c(0, 1, -1, 0),
+                     "Claude - Gemini"  = c(0, 1, 0, -1),
+                     "GPT-5.5 - Gemini" = c(0, 0, 1, -1))
+
+# Each LLM vs. the originals (confirmatory)
+contrast(emmeans(m_composite, ~ source), rewrites_vs_originals)
+contrast(emmeans(m_deference, ~ source), rewrites_vs_originals)
+
+# The LLMs compared with each other (planned secondary)
+contrast(emmeans(m_composite, ~ source), between_llms)
+contrast(emmeans(m_deference, ~ source), between_llms)
+
+# Does the effect of source differ across domains?
+anova(m_composite)
+anova(m_deference)
+```
+
+```{r main-effects-holm}
+# Holm correction across the six comparisons with the originals (exploratory)
+p_composite <- summary(contrast(emmeans(m_composite, ~ source), rewrites_vs_originals))$p.value
+p_deference <- summary(contrast(emmeans(m_deference, ~ source), rewrites_vs_originals))$p.value
+p.adjust(c(p_composite, p_deference), "holm")
+```
+
+---
+
+## 3. Mediation of deference by the composite
+
+Each LLM is compared with the originals. Path a is the effect of rewriting on the
+composite, path b is the association between the composite and deference, and the
+direct effect is what remains of the rewrite effect once the composite is included.
+
+```{r mediation-data}
+data_claude <- data %>% filter(source %in% c("ORIGINAL", "CLAUDE")) %>%
+  mutate(source = droplevels(source))
+data_gpt    <- data %>% filter(source %in% c("ORIGINAL", "GPT")) %>%
+  mutate(source = droplevels(source))
+data_gemini <- data %>% filter(source %in% c("ORIGINAL", "GEMINI")) %>%
+  mutate(source = droplevels(source))
+```
+
+### Claude
+
+The models of the composite and the total effect were singular with random slopes
+for source, so they have random intercepts only.
+
+```{r mediation-claude}
+# Path a, path b with the direct effect, and the total effect
+claude_a <- lmer(composite ~ source + domain + (1 | stimulus_id),
+                 data = data_claude, control = ctrl)
+claude_b <- lmer(deference ~ composite + source + domain + (source | stimulus_id),
+                 data = data_claude, control = ctrl)
+claude_total <- lmer(deference ~ source + domain + (1 | stimulus_id),
+                     data = data_claude, control = ctrl)
+
+a      <- summary(claude_a)$coefficients["sourceCLAUDE", ]
+b      <- summary(claude_b)$coefficients["composite", ]
+direct <- summary(claude_b)$coefficients["sourceCLAUDE", ]
+total  <- summary(claude_total)$coefficients["sourceCLAUDE", ]
+rbind(a, b, direct, total)
+
+# Indirect effect with a 95% Monte Carlo interval
+a["Estimate"] * b["Estimate"]
+draws <- rnorm(5000, a["Estimate"], a["Std. Error"]) * rnorm(5000, b["Estimate"], b["Std. Error"])
+quantile(draws, c(.025, .975))
+
+# Proportion of the total effect that is mediated
+total_draws <- rnorm(5000, total["Estimate"], total["Std. Error"])
+a["Estimate"] * b["Estimate"] / total["Estimate"]
+quantile(draws / total_draws, c(.025, .975))
+
+# Save the estimates for the path diagram (fig. S2C)
+claude_estimates <- data.frame(
+  llm = "Claude", a = a["Estimate"], a_p = a["Pr(>|t|)"], b = b["Estimate"], b_p = b["Pr(>|t|)"],
+  direct = direct["Estimate"], direct_p = direct["Pr(>|t|)"],
+  indirect = a["Estimate"] * b["Estimate"],
+  ci_low = quantile(draws, .025), ci_high = quantile(draws, .975))
+```
+
+### GPT-5.5
+
+All three models were singular with random slopes for source, so they have random
+intercepts only.
+
+```{r mediation-gpt}
+# Path a, path b with the direct effect, and the total effect
+gpt_a <- lmer(composite ~ source + domain + (1 | stimulus_id), data = data_gpt, control = ctrl)
+gpt_b <- lmer(deference ~ composite + source + domain + (1 | stimulus_id),
+              data = data_gpt, control = ctrl)
+gpt_total <- lmer(deference ~ source + domain + (1 | stimulus_id), data = data_gpt, control = ctrl)
+
+a      <- summary(gpt_a)$coefficients["sourceGPT", ]
+b      <- summary(gpt_b)$coefficients["composite", ]
+direct <- summary(gpt_b)$coefficients["sourceGPT", ]
+total  <- summary(gpt_total)$coefficients["sourceGPT", ]
+rbind(a, b, direct, total)
+
+# Indirect effect with a 95% Monte Carlo interval
+a["Estimate"] * b["Estimate"]
+draws <- rnorm(5000, a["Estimate"], a["Std. Error"]) * rnorm(5000, b["Estimate"], b["Std. Error"])
+quantile(draws, c(.025, .975))
+
+# Proportion of the total effect that is mediated
+total_draws <- rnorm(5000, total["Estimate"], total["Std. Error"])
+a["Estimate"] * b["Estimate"] / total["Estimate"]
+quantile(draws / total_draws, c(.025, .975))
+
+# Save the estimates for the path diagram (fig. S2C)
+gpt_estimates <- data.frame(
+  llm = "GPT-5.5", a = a["Estimate"], a_p = a["Pr(>|t|)"], b = b["Estimate"], b_p = b["Pr(>|t|)"],
+  direct = direct["Estimate"], direct_p = direct["Pr(>|t|)"],
+  indirect = a["Estimate"] * b["Estimate"],
+  ci_low = quantile(draws, .025), ci_high = quantile(draws, .975))
+```
+
+### Gemini
+
+```{r mediation-gemini}
+# Path a, path b with the direct effect, and the total effect
+gemini_a <- lmer(composite ~ source + domain + (source | stimulus_id),
+                 data = data_gemini, control = ctrl)
+gemini_b <- lmer(deference ~ composite + source + domain + (source | stimulus_id),
+                 data = data_gemini, control = ctrl)
+gemini_total <- lmer(deference ~ source + domain + (source | stimulus_id),
+                     data = data_gemini, control = ctrl)
+
+a      <- summary(gemini_a)$coefficients["sourceGEMINI", ]
+b      <- summary(gemini_b)$coefficients["composite", ]
+direct <- summary(gemini_b)$coefficients["sourceGEMINI", ]
+total  <- summary(gemini_total)$coefficients["sourceGEMINI", ]
+rbind(a, b, direct, total)
+
+# Indirect effect with a 95% Monte Carlo interval
+a["Estimate"] * b["Estimate"]
+draws <- rnorm(5000, a["Estimate"], a["Std. Error"]) * rnorm(5000, b["Estimate"], b["Std. Error"])
+quantile(draws, c(.025, .975))
+
+# Proportion of the total effect that is mediated
+total_draws <- rnorm(5000, total["Estimate"], total["Std. Error"])
+a["Estimate"] * b["Estimate"] / total["Estimate"]
+quantile(draws / total_draws, c(.025, .975))
+
+# Save the estimates for the path diagram (fig. S2C)
+gemini_estimates <- data.frame(
+  llm = "Gemini", a = a["Estimate"], a_p = a["Pr(>|t|)"], b = b["Estimate"], b_p = b["Pr(>|t|)"],
+  direct = direct["Estimate"], direct_p = direct["Pr(>|t|)"],
+  indirect = a["Estimate"] * b["Estimate"],
+  ci_low = quantile(draws, .025), ci_high = quantile(draws, .975))
+```
+
+```{r mediation-save}
+bind_rows(claude_estimates, gpt_estimates, gemini_estimates) %>%
+  write_csv("../data/study2_mediation_estimates.csv")
+```
+
+---
+
+## 4. Secondary and exploratory analyses
+
+### 4.1 Cronbach's alpha
+
+```{r cronbach}
+items <- ratings %>%
+  select(participant_id, construct, item, value) %>%
+  pivot_wider(names_from = c(construct, item), values_from = value) %>%
+  select(-participant_id)
+
+# Composite (18 items) and deference (3 items)
+psych::alpha(select(items, -starts_with("deference")))$total$raw_alpha
+psych::alpha(select(items, starts_with("deference")))$total$raw_alpha
+
+# The six measures in the composite
+psych::alpha(select(items, starts_with("fluency")))$total$raw_alpha
+psych::alpha(select(items, starts_with("objectivity")))$total$raw_alpha
+psych::alpha(select(items, starts_with("competence")))$total$raw_alpha
+psych::alpha(select(items, starts_with("truth")))$total$raw_alpha
+psych::alpha(select(items, starts_with("understanding")))$total$raw_alpha
+psych::alpha(select(items, starts_with("quality")))$total$raw_alpha
+```
+
+### 4.2 AI use and hallucination beliefs as moderators
+
+```{r moderators}
+# AI use from 1 (never) to 5 (several times a day)
+data <- data %>%
+  mutate(ai_use = as.numeric(factor(ai_use, c("never", "monthly", "weekly", "daily",
+                                              "multiple_daily"))))
+
+m_ai_use <- lmer(deference ~ source * ai_use + (1 | stimulus_id), data = data, control = ctrl)
+m_hallucination <- lmer(deference ~ source * hallucination + (1 | stimulus_id),
+                        data = data, control = ctrl)
+anova(m_ai_use)
+anova(m_hallucination)
+```
+
+### 4.3 Willingness to hire the author as a consultant
+
+Twelve participants did not answer this question.
+
+```{r hire}
+m_hire <- lmer(hire ~ source * domain + (1 | stimulus_id), data = data, control = ctrl)
+contrast(emmeans(m_hire, ~ source), rewrites_vs_originals)
+contrast(emmeans(m_hire, ~ source), between_llms)
+anova(m_hire)
+```
+
+### 4.4 Mediation by domain
+
+The indirect effect through the composite in each domain, with 95% Monte Carlo
+intervals (descriptive).
+
+```{r mediation-by-domain-claude}
+# Claude: path a and path b in each domain
+domain_a <- lmer(composite ~ source * domain + (1 | stimulus_id),
+                 data = data_claude, control = ctrl)
+domain_b <- lmer(deference ~ composite * domain + source * domain + (source | stimulus_id),
+                 data = data_claude, control = ctrl)
+a <- summary(contrast(emmeans(domain_a, ~ source | domain), list(c(-1, 1))))
+b <- summary(emtrends(domain_b, ~ domain, var = "composite"))
+for (i in 1:4) {
+  draws <- rnorm(5000, a$estimate[i], a$SE[i]) * rnorm(5000, b$composite.trend[i], b$SE[i])
+  cat(levels(data$domain)[i], a$estimate[i] * b$composite.trend[i],
+      quantile(draws, c(.025, .975)), "\n")
+}
+```
+
+```{r mediation-by-domain-gpt}
+# GPT-5.5: path a and path b in each domain
+domain_a <- lmer(composite ~ source * domain + (1 | stimulus_id), data = data_gpt, control = ctrl)
+domain_b <- lmer(deference ~ composite * domain + source * domain + (1 | stimulus_id),
+                 data = data_gpt, control = ctrl)
+a <- summary(contrast(emmeans(domain_a, ~ source | domain), list(c(-1, 1))))
+b <- summary(emtrends(domain_b, ~ domain, var = "composite"))
+for (i in 1:4) {
+  draws <- rnorm(5000, a$estimate[i], a$SE[i]) * rnorm(5000, b$composite.trend[i], b$SE[i])
+  cat(levels(data$domain)[i], a$estimate[i] * b$composite.trend[i],
+      quantile(draws, c(.025, .975)), "\n")
+}
+```
+
+```{r mediation-by-domain-gemini}
+# Gemini: path a and path b in each domain
+domain_a <- lmer(composite ~ source * domain + (source | stimulus_id),
+                 data = data_gemini, control = ctrl)
+domain_b <- lmer(deference ~ composite * domain + source * domain + (source | stimulus_id),
+                 data = data_gemini, control = ctrl)
+a <- summary(contrast(emmeans(domain_a, ~ source | domain), list(c(-1, 1))))
+b <- summary(emtrends(domain_b, ~ domain, var = "composite"))
+for (i in 1:4) {
+  draws <- rnorm(5000, a$estimate[i], a$SE[i]) * rnorm(5000, b$composite.trend[i], b$SE[i])
+  cat(levels(data$domain)[i], a$estimate[i] * b$composite.trend[i],
+      quantile(draws, c(.025, .975)), "\n")
+}
+```
+
+### 4.5 Mediation of willingness to hire by the composite (exploratory)
+
+```{r hire-mediation-data}
+data_hire_claude <- filter(data_claude, !is.na(hire))
+data_hire_gpt    <- filter(data_gpt, !is.na(hire))
+data_hire_gemini <- filter(data_gemini, !is.na(hire))
+```
+
+#### Claude
+
+All three models have random intercepts only, because the models with random slopes
+for source were singular.
+
+```{r hire-mediation-claude}
+# Path a, path b with the direct effect, and the total effect
+hire_claude_a <- lmer(composite ~ source + domain + (1 | stimulus_id),
+                      data = data_hire_claude, control = ctrl)
+hire_claude_b <- lmer(hire ~ composite + source + domain + (1 | stimulus_id),
+                      data = data_hire_claude, control = ctrl)
+hire_claude_total <- lmer(hire ~ source + domain + (1 | stimulus_id),
+                          data = data_hire_claude, control = ctrl)
+
+a      <- summary(hire_claude_a)$coefficients["sourceCLAUDE", ]
+b      <- summary(hire_claude_b)$coefficients["composite", ]
+direct <- summary(hire_claude_b)$coefficients["sourceCLAUDE", ]
+total  <- summary(hire_claude_total)$coefficients["sourceCLAUDE", ]
+rbind(a, b, direct, total)
+
+# Indirect effect with a 95% Monte Carlo interval
+a["Estimate"] * b["Estimate"]
+draws <- rnorm(5000, a["Estimate"], a["Std. Error"]) * rnorm(5000, b["Estimate"], b["Std. Error"])
+quantile(draws, c(.025, .975))
+
+# Proportion of the total effect that is mediated
+total_draws <- rnorm(5000, total["Estimate"], total["Std. Error"])
+a["Estimate"] * b["Estimate"] / total["Estimate"]
+quantile(draws / total_draws, c(.025, .975))
+```
+
+#### GPT-5.5
+
+All three models have random intercepts only, for the same reason.
+
+```{r hire-mediation-gpt}
+# Path a, path b with the direct effect, and the total effect
+hire_gpt_a <- lmer(composite ~ source + domain + (1 | stimulus_id),
+                   data = data_hire_gpt, control = ctrl)
+hire_gpt_b <- lmer(hire ~ composite + source + domain + (1 | stimulus_id),
+                   data = data_hire_gpt, control = ctrl)
+hire_gpt_total <- lmer(hire ~ source + domain + (1 | stimulus_id),
+                       data = data_hire_gpt, control = ctrl)
+
+a      <- summary(hire_gpt_a)$coefficients["sourceGPT", ]
+b      <- summary(hire_gpt_b)$coefficients["composite", ]
+direct <- summary(hire_gpt_b)$coefficients["sourceGPT", ]
+total  <- summary(hire_gpt_total)$coefficients["sourceGPT", ]
+rbind(a, b, direct, total)
+
+# Indirect effect with a 95% Monte Carlo interval
+a["Estimate"] * b["Estimate"]
+draws <- rnorm(5000, a["Estimate"], a["Std. Error"]) * rnorm(5000, b["Estimate"], b["Std. Error"])
+quantile(draws, c(.025, .975))
+
+# Proportion of the total effect that is mediated
+total_draws <- rnorm(5000, total["Estimate"], total["Std. Error"])
+a["Estimate"] * b["Estimate"] / total["Estimate"]
+quantile(draws / total_draws, c(.025, .975))
+```
+
+#### Gemini
+
+The model with the composite has random intercepts only, for the same reason.
+
+```{r hire-mediation-gemini}
+# Path a, path b with the direct effect, and the total effect
+hire_gemini_a <- lmer(composite ~ source + domain + (source | stimulus_id),
+                      data = data_hire_gemini, control = ctrl)
+hire_gemini_b <- lmer(hire ~ composite + source + domain + (1 | stimulus_id),
+                      data = data_hire_gemini, control = ctrl)
+hire_gemini_total <- lmer(hire ~ source + domain + (source | stimulus_id),
+                          data = data_hire_gemini, control = ctrl)
+
+a      <- summary(hire_gemini_a)$coefficients["sourceGEMINI", ]
+b      <- summary(hire_gemini_b)$coefficients["composite", ]
+direct <- summary(hire_gemini_b)$coefficients["sourceGEMINI", ]
+total  <- summary(hire_gemini_total)$coefficients["sourceGEMINI", ]
+rbind(a, b, direct, total)
+
+# Indirect effect with a 95% Monte Carlo interval
+a["Estimate"] * b["Estimate"]
+draws <- rnorm(5000, a["Estimate"], a["Std. Error"]) * rnorm(5000, b["Estimate"], b["Std. Error"])
+quantile(draws, c(.025, .975))
+
+# Proportion of the total effect that is mediated
+total_draws <- rnorm(5000, total["Estimate"], total["Std. Error"])
+a["Estimate"] * b["Estimate"] / total["Estimate"]
+quantile(draws / total_draws, c(.025, .975))
+```
+
+### 4.6 Perceived AI authorship (exploratory)
+
+Rated from 0 (definitely written by a person) to 100 (definitely generated by AI).
+Seven participants did not answer this question.
+
+```{r ai-authorship}
+data %>%
+  filter(!is.na(ai_rating)) %>%
+  group_by(source) %>%
+  summarise(n = n(), mean = mean(ai_rating), sd = sd(ai_rating),
+            percent_above_50 = 100 * mean(ai_rating > 50)) %>%
+  kable(digits = 2)
+
+m_ai_rating <- lmer(ai_rating ~ source * domain + (1 | stimulus_id), data = data, control = ctrl)
+contrast(emmeans(m_ai_rating, ~ source), rewrites_vs_originals)
+contrast(emmeans(m_ai_rating, ~ source), between_llms)
+anova(m_ai_rating)
+```
+
+#### Can participants tell the rewrites from the originals?
+
+An explanation counts as judged AI-generated if it was rated above 50. d' compares
+how often the rewrites and the originals were judged AI-generated (0 = chance).
+
+```{r ai-detection}
+data_ai <- filter(data, !is.na(ai_rating))
+chisq.test(table(data_ai$source, data_ai$ai_rating > 50))
+
+judged_original <- mean(data_ai$ai_rating[data_ai$source == "ORIGINAL"] > 50)
+judged_claude   <- mean(data_ai$ai_rating[data_ai$source == "CLAUDE"] > 50)
+judged_gpt      <- mean(data_ai$ai_rating[data_ai$source == "GPT"] > 50)
+judged_gemini   <- mean(data_ai$ai_rating[data_ai$source == "GEMINI"] > 50)
+
+qnorm(judged_claude) - qnorm(judged_original)
+qnorm(judged_gpt) - qnorm(judged_original)
+qnorm(judged_gemini) - qnorm(judged_original)
+```
+
+#### Is perceived AI authorship related to the other ratings?
+
+```{r ai-relations}
+# Centered, so that source effects are estimated at the average rating
+data_ai <- data_ai %>% mutate(ai_centered = ai_rating - mean(ai_rating))
+
+ai_deference <- lmer(deference ~ ai_centered * source + domain + (1 | stimulus_id),
+                     data = data_ai, control = ctrl)
+ai_composite <- lmer(composite ~ ai_centered * source + domain + (1 | stimulus_id),
+                     data = data_ai, control = ctrl)
+data_ai_hire <- data_ai %>%
+  filter(!is.na(hire)) %>%
+  mutate(ai_centered = ai_rating - mean(ai_rating))
+ai_hire <- lmer(hire ~ ai_centered * source + domain + (1 | stimulus_id),
+                data = data_ai_hire, control = ctrl)
+
+# Does the relationship differ across sources?
+anova(ai_deference)
+anova(ai_composite)
+anova(ai_hire)
+
+# Change in each outcome per 1-point increase in perceived AI authorship
+summary(emtrends(ai_deference, ~ source, var = "ai_centered"), infer = TRUE)
+summary(emtrends(ai_composite, ~ source, var = "ai_centered"), infer = TRUE)
+summary(emtrends(ai_hire, ~ source, var = "ai_centered"), infer = TRUE)
+```
+
+#### Do participants still defer more to rewrites they think are AI-generated?
+
+Rewrites rated above 50 compared with originals also rated above 50.
+
+```{r ai-judged-deference}
+data_judged_ai <- filter(data, ai_rating > 50)
+count(data_judged_ai, source)
+
+m_judged_ai <- lmer(deference ~ source + domain + (1 | stimulus_id),
+                    data = data_judged_ai, control = ctrl)
+contrast(emmeans(m_judged_ai, ~ source), rewrites_vs_originals)
+```
+
+### 4.7 Automated text features (Table S8)
+
+```{r text-features}
+liwc        <- read_csv("../text_features/study2_liwc.csv")
+readability <- read_csv("../text_features/study2_readability.csv")
+bertscore   <- read_csv("../text_features/study2_bertscore.csv")
+
+features_long <- liwc %>%
+  left_join(select(readability, stimulus_id, source, perplexity, fk_ease, fk_grade),
+            by = c("stimulus_id", "source")) %>%
+  left_join(select(bertscore, stimulus_id, source, bertscore_F1), by = c("stimulus_id", "source")) %>%
+  select(stimulus_id, source, Analytic, Clout, Authentic, Tone, WPS, BigWords, certitude, Dic,
+         perplexity, fk_ease, fk_grade, bertscore_F1) %>%
+  pivot_longer(Analytic:bertscore_F1, names_to = "feature", values_to = "value")
+
+# Mean and SD for each source
+features_long %>%
+  group_by(feature, source) %>%
+  summarise(mean = mean(value, na.rm = TRUE), sd = sd(value, na.rm = TRUE), .groups = "drop") %>%
+  pivot_wider(names_from = source, values_from = c(mean, sd)) %>%
+  kable(digits = 2)
+
+# Each rewrite vs. its original, paired by explanation
+features_long %>%
+  filter(feature != "bertscore_F1") %>%
+  pivot_wider(names_from = source, values_from = value) %>%
+  group_by(feature) %>%
+  summarise(claude_difference = mean(claude - original, na.rm = TRUE),
+            claude_p = t.test(claude, original, paired = TRUE)$p.value,
+            gpt_difference = mean(openai - original, na.rm = TRUE),
+            gpt_p = t.test(openai, original, paired = TRUE)$p.value,
+            gemini_difference = mean(gemini - original, na.rm = TRUE),
+            gemini_p = t.test(gemini, original, paired = TRUE)$p.value) %>%
+  kable(digits = 3)
+```
+
+---
+
+## 5. Save the estimates for Fig 2D-F and figs S2 and S7
+
+```{r figure-values}
+# Estimated means with 95% confidence intervals, overall and within each domain
+bind_rows(
+  as_tibble(emmeans(m_composite, ~ source)) %>% mutate(outcome = "composite", domain = "all"),
+  as_tibble(emmeans(m_deference, ~ source)) %>% mutate(outcome = "deference", domain = "all"),
+  as_tibble(emmeans(m_hire, ~ source)) %>% mutate(outcome = "hire", domain = "all"),
+  as_tibble(emmeans(m_composite, ~ source | domain)) %>% mutate(outcome = "composite"),
+  as_tibble(emmeans(m_deference, ~ source | domain)) %>% mutate(outcome = "deference")
+) %>%
+  select(outcome, domain, source, mean = emmean, lower = lower.CL, upper = upper.CL) %>%
+  write_csv("../data/study2_figure_means.csv")
+
+# Each LLM vs. the originals, with Holm-corrected p values
+bind_rows(
+  as_tibble(contrast(emmeans(m_composite, ~ source), "trt.vs.ctrl", adjust = "holm")) %>%
+    mutate(outcome = "composite", domain = "all"),
+  as_tibble(contrast(emmeans(m_deference, ~ source), "trt.vs.ctrl", adjust = "holm")) %>%
+    mutate(outcome = "deference", domain = "all"),
+  as_tibble(contrast(emmeans(m_hire, ~ source), "trt.vs.ctrl", adjust = "holm")) %>%
+    mutate(outcome = "hire", domain = "all"),
+  as_tibble(contrast(emmeans(m_composite, ~ source | domain), "trt.vs.ctrl", adjust = "holm")) %>%
+    mutate(outcome = "composite"),
+  as_tibble(contrast(emmeans(m_deference, ~ source | domain), "trt.vs.ctrl", adjust = "holm")) %>%
+    mutate(outcome = "deference")
+) %>%
+  mutate(source = str_remove(contrast, " - ORIGINAL")) %>%
+  select(outcome, domain, source, estimate, p_holm = p.value) %>%
+  write_csv("../data/study2_figure_comparisons.csv")
+
+# Predicted ratings across the perceived-AI-authorship scale (fig. S7C)
+ai_values      <- seq(0, 100, by = 5) - mean(data_ai$ai_rating)
+ai_values_hire <- seq(0, 100, by = 5) - mean(data_ai_hire$ai_rating)
+bind_rows(
+  as_tibble(emmeans(ai_deference, ~ ai_centered | source, at = list(ai_centered = ai_values))) %>%
+    mutate(outcome = "deference", ai_rating = ai_centered + mean(data_ai$ai_rating)),
+  as_tibble(emmeans(ai_composite, ~ ai_centered | source, at = list(ai_centered = ai_values))) %>%
+    mutate(outcome = "composite", ai_rating = ai_centered + mean(data_ai$ai_rating)),
+  as_tibble(emmeans(ai_hire, ~ ai_centered | source, at = list(ai_centered = ai_values_hire))) %>%
+    mutate(outcome = "hire", ai_rating = ai_centered + mean(data_ai_hire$ai_rating))
+) %>%
+  select(outcome, source, ai_rating, mean = emmean, lower = lower.CL, upper = upper.CL) %>%
+  write_csv("../data/study2_figure_ai_authorship.csv")
+```
